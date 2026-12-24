@@ -71,13 +71,14 @@ final class MenuBarController: NSObject {
         let height = min(Design.maxPanelHeight, screen.visibleFrame.height * Design.maxPanelScreenShare)
         let host = NSHostingView(rootView: PanelView(height: height) { MenuContent(model: model) })
         host.sizingOptions = []
+        panel.setFrame(Panel.frame(below: icon.frame, height: height, in: screen.visibleFrame), display: true)
+        panel.alphaValue = 0
         panel.contentView = host
         self.host = host
-        panel.place(below: icon.frame, height: height, on: screen)
-        panel.alphaValue = 0
+        panel.layoutIfNeeded()
         panel.makeKeyAndOrderFront(nil)
         NSAnimationContext.animate(.easeOut(duration: 0.18)) {
-            panel.animator().alphaValue = 1
+            panel.fade(to: 1)
         }
         watchForLeaving()
     }
@@ -147,8 +148,7 @@ final class MenuBarController: NSObject {
             return remove()
         }
         NSAnimationContext.animate(.easeIn(duration: 0.12)) {
-            panel.animator().alphaValue = 0
-            panel.childWindows?.forEach { $0.animator().alphaValue = 0 }
+            panel.fade(to: 0)
         } completion: { [weak self] in
             if self?.host == nil {
                 self?.remove()

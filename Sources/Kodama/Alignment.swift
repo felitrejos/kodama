@@ -55,9 +55,14 @@ final class Alignment {
         calibrationTask?.cancel()
     }
 
-    /// What choosing the Align row does: starts aligning, or stops it while it runs.
+    /// What the Align button does: starts aligning, or stops it while it runs.
     func calibrateOrCancel() {
         isCalibrating ? cancelCalibration() : calibrate()
+    }
+
+    /// Whether the menu shows the Align button.
+    var isOffered: Bool {
+        canCalibrate || isCalibrating
     }
 
     // MARK: - Sync check

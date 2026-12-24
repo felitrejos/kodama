@@ -27,12 +27,19 @@ final class Panel: NSPanel {
         closes()
     }
 
-    /// Hangs the panel from the icon, tall enough for `height` of content and its shadow. The
-    /// clear part below shorter content lets clicks through.
-    func place(below icon: NSRect, height: CGFloat, on screen: NSScreen) {
-        let x = min(icon.minX, screen.visibleFrame.maxX - Design.menuWidth) - Self.margin
-        setFrame(
-            NSRect(x: x, y: icon.minY - height - Self.margin, width: Design.menuWidth + 2 * Self.margin, height: height + Self.margin),
-            display: true)
+    /// Hangs the glass from the icon with a gap from the menu bar and the screen's right edge,
+    /// in a window tall enough for `height` of content and its shadow. The clear part below
+    /// shorter content lets clicks through.
+    static func frame(below icon: NSRect, height: CGFloat, in visibleFrame: NSRect) -> NSRect {
+        let x = min(icon.minX, visibleFrame.maxX - Design.menuWidth - Design.tileSpacing)
+        return NSRect(x: x, y: icon.minY - Design.tileSpacing - height, width: Design.menuWidth, height: height)
+            .insetBy(dx: -margin, dy: -margin)
+    }
+
+    /// Fades the panel and the windows that belong to it, inside an animation.
+    func fade(to alpha: CGFloat) {
+        for window in [self] + (childWindows ?? []) {
+            window.animator().alphaValue = alpha
+        }
     }
 }

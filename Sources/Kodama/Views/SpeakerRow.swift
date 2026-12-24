@@ -1,13 +1,11 @@
 import SwiftUI
 
-/// One speaker. Clicking ticks it or takes its tick off, and Option-click plays through it
-/// alone. Two or more ticked play together in sync.
+/// The volume of a speaker that plays, or what's wrong with one that can't.
 struct SpeakerRow: View {
     let model: KodamaModel
     let output: AudioDevice
     @Binding var highlight: String?
 
-    @State private var showsInspector = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     static func id(_ output: AudioDevice) -> String {
@@ -15,26 +13,19 @@ struct SpeakerRow: View {
     }
 
     var body: some View {
-        HStack(spacing: 10) {
-            SpeakerSymbol(symbol: output.symbolName, isActive: isActive)
+        let note = SpeakerNote(model: model, output: output)
+        HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 1) {
                 Text(output.name)
+                    .fontWeight(.medium)
                     .truncationMode(.middle)
-                    .opacity(isActive && !isWaiting ? 1 : 0.7)
-                if let problem {
-                    Text(problem)
+                    .opacity(model.rooms.isTicked(output) && !model.rooms.isWaiting(output) ? 1 : 0.7)
+                if let note {
+                    Text(note.text)
                         .font(.subheadline)
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(note.isProblem ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
                         .lineLimit(3)
                         .fixedSize(horizontal: false, vertical: true)
-                } else if isWaiting {
-                    Text("Waiting")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                } else if isCuttingOut {
-                    Text("Cutting out")
-                        .font(.subheadline)
-                        .foregroundStyle(.orange)
                 }
             }
             .lineLimit(1)
@@ -44,125 +35,81 @@ struct SpeakerRow: View {
                     value: Double(volume),
                     isMuted: model.rooms.isMuted(output),
                     showsGlyph: true,
-                    onToggleMute: toggleMute,
-                    onChange: setVolume)
+                    onToggleMute: { model.rooms.toggleMute(output) },
+                    onChange: { model.rooms.setVolume(Float($0), for: output, gestureStart: Float($1)) })
                     .frame(width: Design.sliderWidth)
                     .transition(.opacity)
             }
         }
         .panelRow(Self.id(output), highlight: $highlight)
-        .onTapGesture(perform: click)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(accessibilityLabel)
-        .accessibilityValue(volumeDescription)
-        .accessibilityHint(hint)
-        .accessibilityAddTraits(isActive ? [.isButton, .isSelected] : .isButton)
-        .accessibilityAction { toggle() }
-        .accessibilityAdjustableAction(adjust)
-        .accessibilityActions {
-            if model.rooms.volume(for: output) != nil {
-                Button(model.rooms.isMuted(output) ? "Unmute" : "Mute", action: toggleMute)
-            }
-            Button("Play Only Here", action: playOnly)
-            Button("Details", action: showInspector)
-            Button("Hide from Kodama", action: hide)
-        }
-        .popover(isPresented: $showsInspector, arrowEdge: .leading) {
-            DeviceInspector(model: model, output: output)
-        }
-        .contextMenu {
-            Button("Play Only Here", systemImage: "speaker.wave.2", action: playOnly)
-            Divider()
-            Button("Details…", systemImage: "info.circle", action: showInspector)
-            Button("Hide from Kodama", systemImage: "eye.slash", action: hide)
-        }
-        .animation(Design.animation(reducingMotion: reduceMotion), value: isActive)
-        .animation(Design.animation(reducingMotion: reduceMotion), value: isWaiting)
+        .speakerActions(model: model, output: output)
+        .accessibilityHidden(true)
+        .animation(Design.animation(reducingMotion: reduceMotion), value: note)
     }
+}
 
-    private var volumeDescription: String {
-        guard let volume = model.rooms.volume(for: output) else {
-            return ""
-        }
-        return model.rooms.isMuted(output) ? "Muted" : Double(volume).formatted(.percent.precision(.fractionLength(0)))
-    }
+/// What there is to say about a speaker besides its name.
+struct SpeakerNote: Equatable {
+    let text: String
+    let isProblem: Bool
 
-    private var problem: String? {
-        model.problems.problem(about: .speaker(uid: output.uid))?.message ?? model.rooms.holdReason(for: output)
-    }
-
-    private var accessibilityLabel: String {
-        if let problem {
-            return "\(output.name), \(problem)"
-        }
-        if isWaiting {
-            return "\(output.name), waiting"
-        }
-        return isCuttingOut ? "\(output.name), cutting out" : output.name
-    }
-
-    private var isActive: Bool {
-        model.rooms.isTicked(output)
-    }
-
-    private var isWaiting: Bool {
-        model.rooms.isWaiting(output)
-    }
-
-    private var hint: String {
-        guard isActive else {
-            return "Plays through it too"
-        }
-        guard model.rooms.canUntick(output.uid) else {
-            return ""
-        }
-        return isWaiting ? "Takes its tick off" : "Stops playing through it"
-    }
-
-    /// Only while it plays together with others, where the dropouts were heard.
-    private var isCuttingOut: Bool {
-        model.rooms.playsTogether && isActive && model.engines.isCuttingOut(output)
-    }
-
-    private func click() {
-        if NSEvent.modifierFlags.contains(.option) {
-            playOnly()
+    @MainActor
+    init?(model: KodamaModel, output: AudioDevice) {
+        if let problem = model.problems.problem(about: .speaker(uid: output.uid))?.message ?? model.rooms.holdReason(for: output) {
+            text = problem
+            isProblem = true
+        } else if model.rooms.isWaiting(output) {
+            text = "Waiting"
+            isProblem = false
+        } else if model.rooms.playsTogether, model.rooms.isTicked(output), model.engines.isCuttingOut(output) {
+            text = "Cutting out"
+            isProblem = true
         } else {
-            toggle()
+            return nil
         }
     }
+}
 
-    private func toggle() {
-        withAnimation(Design.animation(reducingMotion: reduceMotion)) {
-            model.rooms.toggle(output)
+/// The menu and the inspector a speaker has, on its spirit and on its row.
+private struct SpeakerActions: ViewModifier {
+    let model: KodamaModel
+    let output: AudioDevice
+
+    @State private var showsInspector = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .popover(isPresented: $showsInspector, arrowEdge: .leading) {
+                DeviceInspector(model: model, output: output)
+            }
+            .contextMenu { actions }
+            .accessibilityActions {
+                if model.rooms.volume(for: output) != nil {
+                    Button(model.rooms.isMuted(output) ? "Unmute" : "Mute") { model.rooms.toggleMute(output) }
+                }
+                actions
+            }
+    }
+
+    @ViewBuilder private var actions: some View {
+        Button("Play Only Here", systemImage: "speaker.wave.2") {
+            withAnimation(Design.animation(reducingMotion: reduceMotion)) {
+                model.rooms.playOnly(output)
+            }
+        }
+        Divider()
+        Button("Details…", systemImage: "info.circle") { showsInspector = true }
+        Button("Hide from Kodama", systemImage: "eye.slash") {
+            withAnimation(Design.animation(reducingMotion: reduceMotion)) {
+                model.rooms.hide(output)
+            }
         }
     }
+}
 
-    private func playOnly() {
-        withAnimation(Design.animation(reducingMotion: reduceMotion)) {
-            model.rooms.playOnly(output)
-        }
-    }
-
-    private func setVolume(_ volume: Double, gestureStart: Double) {
-        model.rooms.setVolume(Float(volume), for: output, gestureStart: Float(gestureStart))
-    }
-
-    private func toggleMute() {
-        model.rooms.toggleMute(output)
-    }
-
-    private func showInspector() {
-        showsInspector = true
-    }
-
-    private func adjust(_ direction: AccessibilityAdjustmentDirection) {
-        model.rooms.changeVolume(of: output, by: Float(direction == .increment ? Design.volumeStep : -Design.volumeStep))
-    }
-
-    private func hide() {
-        withAnimation(Design.animation(reducingMotion: reduceMotion)) {
-            model.rooms.hide(output)
-        }
+extension View {
+    func speakerActions(model: KodamaModel, output: AudioDevice) -> some View {
+        modifier(SpeakerActions(model: model, output: output))
     }
 }

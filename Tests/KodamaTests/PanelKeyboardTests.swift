@@ -43,6 +43,10 @@ struct PanelKeyboardTests {
             try panel.press(.down)
         }
         try panel.press(.return)
+        try await Task.sleep(for: .milliseconds(500))
+        for key in [Key.down, .down, .return] {
+            try panel.press(key)
+        }
         #expect(model.mixer.isMuted(dia))
     }
 
@@ -58,7 +62,31 @@ struct PanelKeyboardTests {
             try panel.press(.down)
         }
         try panel.press(.return)
+        try await Task.sleep(for: .milliseconds(500))
+        for key in [Key.down, .down, .return] {
+            try panel.press(key)
+        }
         #expect(model.mixer.isMuted(dia))
+    }
+
+    @Test func escapeInAppsGoesBackToTheSpeakers() async throws {
+        let model = PreviewData.model()
+        var closed = false
+        let panel = try await show(model)
+        panel.closes = { closed = true }
+        defer { panel.orderOut(nil) }
+        for _ in 0..<(model.devices.listedOutputs.count + 2) {
+            try panel.press(.down)
+        }
+        try panel.press(.return)
+        try await Task.sleep(for: .milliseconds(500))
+        try panel.press(.escape)
+        try await Task.sleep(for: .milliseconds(500))
+        #expect(!closed)
+        for key in [Key.down, .return] {
+            try panel.press(key)
+        }
+        #expect(!model.rooms.isTicked(speakers))
     }
 
     @Test func escapeCloses() async throws {
@@ -78,6 +106,10 @@ struct PanelKeyboardTests {
         panel.setFrameOrigin(NSPoint(x: NSEvent.mouseLocation.x + 50, y: NSEvent.mouseLocation.y + 50))
         panel.makeKeyAndOrderFront(nil)
         try await Task.sleep(for: .milliseconds(300))
+        let deadline = ContinuousClock.now + .seconds(5)
+        while !panel.isKeyWindow || panel.firstResponder === panel, .now < deadline {
+            try await Task.sleep(for: .milliseconds(50))
+        }
         return panel
     }
 }

@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// The panel's glass and shadow around its content, hung from the top of the window with room
-/// for the shadow to fall. The glass fits the content up to `height`, past which the content
-/// scrolls.
+/// The panel's shadow and haze around its content, hung from the top of the window with room
+/// for the shadow to fall. Clicks between its pieces stay with Kodama. The content takes the
+/// height it wants up to `height`, past which it scrolls.
 struct PanelView<Content: View>: View {
     let height: CGFloat
     @ViewBuilder let content: Content
@@ -12,11 +12,13 @@ struct PanelView<Content: View>: View {
             content
         }
         .frame(width: Design.menuWidth)
-        .containerShape(.rect(cornerRadius: Design.panelCornerRadius))
-        .glassEffect(.regular, in: .rect(cornerRadius: Design.panelCornerRadius))
         .shadow(color: .black.opacity(0.18), radius: 12, y: 6)
+        .background {
+            Haze()
+            Color.black.opacity(0.01)
+        }
         .frame(maxHeight: .infinity, alignment: .top)
-        .padding([.horizontal, .bottom], Panel.margin)
+        .padding(Panel.margin)
     }
 }
 

@@ -15,7 +15,7 @@ private struct PanelRow: ViewModifier {
             .frame(maxWidth: .infinity, minHeight: Design.rowHeight, alignment: .leading)
             .background {
                 if highlight == id {
-                    let pill = ConcentricRectangle(corners: .concentric(minimum: 8), isUniform: true)
+                    let pill = ConcentricRectangle(corners: .concentric(minimum: 8))
                     pill.fill(.quaternary)
                         .overlay {
                             if contrast == .increased {
@@ -27,7 +27,7 @@ private struct PanelRow: ViewModifier {
             .contentShape(.rect)
             .onHover(perform: hover)
             .onDisappear(perform: leave)
-            .id(id)
+            .reveals(id)
     }
 
     private func hover(_ inside: Bool) {

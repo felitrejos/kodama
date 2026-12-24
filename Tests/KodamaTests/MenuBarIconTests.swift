@@ -4,7 +4,7 @@ import Testing
 @MainActor
 @Suite(.timeLimit(.minutes(1)))
 struct MenuBarIconTests {
-    @Test func mutedShowsTheSlashedBarrel() throws {
+    @Test func mutedPutsTheSpiritToSleep() throws {
         let images = try [false, true].map { muted in
             let button = NSStatusBarButton()
             MenuBarIcon.show(muted: muted, on: button)

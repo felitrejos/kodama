@@ -15,7 +15,7 @@ final class Problems {
     enum Subject: Equatable {
         case speaker(uid: String)
         case align
-        /// Not about any one row: shown under the panel's heading.
+        /// Not about any one row: shown at the top of the panel.
         case general
     }
 

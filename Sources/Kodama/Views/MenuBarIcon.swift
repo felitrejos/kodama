@@ -1,7 +1,7 @@
 import AppKit
 
-/// Kodama's menu bar glyph: the sliced barrel from the app icon, as a symbol macOS tints like
-/// any other menu bar icon. It changes only to show that what you hear is muted.
+/// Kodama's menu bar glyph: the spirit from the app icon, as a symbol macOS tints like any
+/// other menu bar icon. It falls asleep while what you hear is muted.
 @MainActor
 enum MenuBarIcon {
     private static let configuration = NSImage.SymbolConfiguration(pointSize: 14.5, weight: .regular, scale: .large)
