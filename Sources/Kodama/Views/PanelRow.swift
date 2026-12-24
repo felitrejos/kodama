@@ -28,6 +28,7 @@ private struct PanelRow: ViewModifier {
             .onHover(perform: hover)
             .onDisappear(perform: leave)
             .reveals(id)
+            .toured(id)
     }
 
     private func hover(_ inside: Bool) {

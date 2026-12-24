@@ -115,6 +115,29 @@ struct Snapshots {
         window.close()
     }
 
+    @Test func walkthrough() async throws {
+        for page in Walkthrough.Page.allCases {
+            let card = GlassWindow(size: page.size, controls: .closable, content: Walkthrough(page: page, next: {}, openSettings: {}).environment(\.appearsActive, true))
+            card.orderFrontRegardless()
+            let tour = Tour()
+            let panel = Panel()
+            panel.setFrame(NSRect(x: 0, y: 0, width: Design.menuWidth + 2 * Panel.margin, height: 440), display: true)
+            panel.contentView = NSHostingView(rootView: TourPanelView(tour: tour, height: 392))
+            panel.orderFrontRegardless()
+            tour.play(page.scene)
+            try await Task.sleep(for: .milliseconds(700))
+            try capture(card, as: "walkthrough-\(page.rawValue)-card")
+            for moment in 0..<(page.scene == nil ? 1 : 12) {
+                try await Task.sleep(for: .milliseconds(450))
+                panel.childWindows?.forEach { $0.orderOut(nil) }
+                try capture(panel, as: "walkthrough-\(page.rawValue)-\(moment + 10)")
+            }
+            tour.stop()
+            panel.close()
+            card.close()
+        }
+    }
+
     private final class NoUpdates: Updates {
         var checksAutomatically = true
         let canCheck = true

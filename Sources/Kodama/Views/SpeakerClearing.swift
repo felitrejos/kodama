@@ -10,6 +10,7 @@ struct SpeakerClearing: View {
     /// How often each speaker was woken, by UID; its spirit hops each time.
     @State private var knocks: [String: Int] = [:]
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(Tour.self) private var tour: Tour?
 
     private static let space = "clearing"
     private static let height: CGFloat = 146
@@ -80,7 +81,8 @@ struct SpeakerClearing: View {
             let center = Self.inset + row.centers[index]
             return center == foot.x ? nil : CGPoint(x: center - eyes.x, y: 0)
         }
-        return pointer.map { CGPoint(x: $0.x - eyes.x, y: $0.y - eyes.y) }
+        let toured = tour?.pointer.map { CGPoint(x: $0.x - Design.clearingInset, y: $0.y - Design.clearingInset) }
+        return (pointer ?? toured).map { CGPoint(x: $0.x - eyes.x, y: $0.y - eyes.y) }
     }
 
     private func knock(_ output: AudioDevice) {
@@ -107,6 +109,7 @@ private struct SpeakerSpirit: View {
             LivingSpirit(shape: output.spirit, unit: unit, isAwake: isActive && !isWaiting, target: target, knocks: knocks)
         }
         .contentShape(.rect)
+        .toured(Tour.spirit(output))
         .onHover { inside in
             if inside {
                 highlight = SpeakerRow.id(output)

@@ -38,6 +38,7 @@ struct SpeakerRow: View {
                     onToggleMute: { model.rooms.toggleMute(output) },
                     onChange: { model.rooms.setVolume(Float($0), for: output, gestureStart: Float($1)) })
                     .frame(width: Design.sliderWidth)
+                    .toured(Self.id(output) + " volume")
                     .transition(.opacity)
             }
         }

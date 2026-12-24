@@ -2,7 +2,7 @@ import AppKit
 
 /// The window under the menu bar icon. It's borderless and clear, so the glass, its shadow
 /// and the content are all drawn by SwiftUI and move together.
-final class Panel: NSPanel {
+class Panel: NSPanel {
     /// Room around the glass for its shadow.
     static let margin: CGFloat = 24
 

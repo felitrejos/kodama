@@ -45,12 +45,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var settings: GlassWindow?
     private var update: GlassWindow?
     private var stage: OpeningStage?
-    private var welcome: GlassWindow?
+    private var guide: Guide?
     private lazy var updater = Updater(show: { [weak self] in self?.openUpdate(focused: $0) }, close: { [weak self] in self?.update?.close() })
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.mainMenu = mainMenu
         menuBar = MenuBarController(model: model) { [weak self] in self?.openSettings() }
+        menuBar?.isTaken = { [weak self] in self?.guide != nil && NSApp.isActive }
         model.soundMenu.failed = { SoundMenuPrompt.showFailure($0) }
         updater.start()
         SoundMenuPrompt.askIfNeeded(model.soundMenu) { [weak self] in
@@ -72,10 +73,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
         settings?.close()
-        welcome?.close()
+        guide?.card.close()
         let outputs = Opening.cast(from: model.devices)
         guard let first = outputs.first, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
-            return openingEnded()
+            model.store.settings.hasSeenOpening = true
+            return openGuide()
         }
         let sound = SpeakerSound(model: model, outputs: outputs)
         let opening = Opening(outputs: outputs, sound: sound)
@@ -96,14 +98,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         stage = nil
         model.store.settings.hasSeenOpening = true
         menuBar?.setIconHidden(false)
-        let card = GlassWindow(size: WelcomeCard.size, controls: [], content: WelcomeCard { [weak self] in
-            self?.welcome?.close()
-            self?.menuBar?.close()
-        }.environment(\.appearsActive, true))
-        card.level = .popUpMenu
-        welcome = card
-        present(card)
-        menuBar?.open(beside: card)
+        // Going to another app ends the opening, and it shouldn't pull you back.
+        if NSApp.isActive {
+            openGuide()
+        }
+        leaveDock()
+    }
+
+    private func openGuide() {
+        guard let icon = menuBar?.iconFrame, let screen = menuBar?.screen else {
+            return
+        }
+        let guide = Guide { [weak self] in self?.openSettings() }
+        self.guide = guide
+        guide.open(below: icon, on: screen)
+        present(guide.card)
     }
 
     /// Opening Kodama again, from Finder or Spotlight, shows its Settings.
@@ -172,10 +181,16 @@ extension AppDelegate: NSWindowDelegate {
             settings = nil
         } else if window == update {
             update = nil
-        } else if window == welcome {
-            welcome = nil
+        } else if window == guide?.card {
+            guide?.close()
+            guide = nil
         }
-        if settings == nil, update == nil, welcome == nil, stage == nil {
+        leaveDock()
+    }
+
+    /// Unless a window is still open.
+    private func leaveDock() {
+        if settings == nil, update == nil, guide == nil, stage == nil {
             NSApp.setActivationPolicy(.accessory)
         }
     }

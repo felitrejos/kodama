@@ -11,7 +11,8 @@ Kodo is now Kodama, with a new icon, a new panel and a welcome you play yourself
 - Kodama remembers each setup. Connect the speakers on your desk or in your living room, and
   the ones that played there last come back at the volume they had.
 - The first time it opens, you knock, your speakers answer one after another, and Kodama
-  lines them up. With only the Mac's own speakers, one knock is all it takes. Play it again from Settings.
+  lines them up. With only the Mac's own speakers, one knock is all it takes. A short
+  tour of the panel follows. Play it all again from Settings.
 - Speakers that play together for the first time line up while your music plays, without
   chirps. Kodama remembers how a Bluetooth speaker drifts after it starts, and makes up for
   it the next time. It listens again when one cuts out, and brings them back in step. The

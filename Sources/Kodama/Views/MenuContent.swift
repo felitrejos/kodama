@@ -11,9 +11,10 @@ struct MenuContent: View {
     @FocusState private var focused: Bool
     @Namespace private var glass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(Tour.self) private var tour: Tour?
 
-    private static let appsID = "apps"
-    private static let backID = "back"
+    static let appsID = "apps"
+    static let backID = "back"
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -37,6 +38,12 @@ struct MenuContent: View {
             .focusEffectDisabled()
             .focused($focused)
             .onAppear { focused = true }
+            .onChange(of: tour?.showsApps, initial: true) { _, shows in
+                if let shows {
+                    shows ? openApps() : closeApps()
+                }
+            }
+            .onChange(of: tour?.highlight) { highlight = $1 }
             .onMoveCommand { move($0, proxy) }
             .onKeyPress(.return, action: activate)
             .onKeyPress(.escape, action: goBack)
@@ -112,6 +119,7 @@ struct MenuContent: View {
         }
         .buttonStyle(.plain)
         .clipShape(.rect(cornerRadius: Design.tileCornerRadius))
+        .toured(Self.appsID)
         .onHover { highlight = $0 ? Self.appsID : highlight == Self.appsID ? nil : highlight }
     }
 
@@ -126,6 +134,7 @@ struct MenuContent: View {
                         .contentShape(.circle)
                 }
                 .buttonStyle(.plain)
+                .toured(Self.backID)
                 .accessibilityLabel("Back to speakers")
                 Text("Apps")
                     .font(.system(size: 15, weight: .semibold))

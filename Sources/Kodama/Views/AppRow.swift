@@ -42,6 +42,7 @@ struct AppRow: View {
                 onToggleMute: toggleMute,
                 onChange: setVolume)
                 .frame(width: Design.sliderWidth)
+                .toured(Self.id(app) + " volume")
         }
         .animation(Design.animation(reducingMotion: reduceMotion), value: app.isPlaying)
         .panelRow(Self.id(app), highlight: $highlight)
