@@ -21,6 +21,6 @@ jobs:
       - name: Test
         run: |
           xcodegen generate
-          xcodebuild -project Kodo.xcodeproj -scheme Kodo -derivedDataPath build/xcode -destination platform=macOS test
+          xcodebuild -project Kodama.xcodeproj -scheme Kodama -derivedDataPath build/xcode -destination platform=macOS test
       - name: Build the app bundle
         run: scripts/build-app.sh

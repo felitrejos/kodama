@@ -1,6 +1,6 @@
 #!/bin/zsh
-# Builds Kodo.app, signs it with the Kodo Code Signing identity from the keychain given, and
-# packages it into build/Kodo-<version>.dmg, a drag-to-install disk image.
+# Builds Kodama.app, signs it with the Kodo Code Signing identity from the keychain given, and
+# packages it into build/Kodama-<version>.dmg, a drag-to-install disk image.
 #
 # Every release is signed by the same self-signed certificate, so macOS treats each update
 # as the same app and keeps its microphone and audio capture permissions. The app isn't
@@ -13,19 +13,19 @@ keychain=$1
 cd "$(dirname "$0")/.."
 ./scripts/build-app.sh
 
-app=build/Kodo.app
+app=build/Kodama.app
 sign() { codesign --force --sign "Kodo Code Signing" --keychain "$keychain" --options runtime --timestamp=none "$@"; }
 sign "$app/Contents/Resources/Kodo.driver"
-sign --entitlements Resources/Kodo.entitlements "$app"
+sign --entitlements Resources/Kodama.entitlements "$app"
 codesign --verify --strict --deep -R "=$(cat scripts/app.requirement)" "$app"
 
 version=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$app/Contents/Info.plist")
-dmg="build/Kodo-$version.dmg"
+dmg="build/Kodama-$version.dmg"
 staging=$(mktemp -d)
 trap 'rm -rf "$staging"' EXIT
 cp -R "$app" "$staging/"
 ln -s /Applications "$staging/Applications"
 rm -f "$dmg"
-hdiutil create -volname Kodo -srcfolder "$staging" -format UDZO -ov "$dmg" >/dev/null
+hdiutil create -volname Kodama -srcfolder "$staging" -format UDZO -ov "$dmg" >/dev/null
 
 echo "Built $dmg"

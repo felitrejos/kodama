@@ -65,8 +65,8 @@ jobs:
       - name: Publish the release
         if: env.NEW == 'true'
         run: |
-          gh release create "v$VERSION" "build/Kodo-$VERSION.dmg" \
+          gh release create "v$VERSION" "build/Kodama-$VERSION.dmg" \
             --target "$GITHUB_SHA" \
-            --title "Kodo $VERSION" \
+            --title "Kodama $VERSION" \
             --notes-file .github/release-notes.md \
             --generate-notes

@@ -1,0 +1,114 @@
+import SwiftUI
+
+/// The facts about one device, in a small popover.
+struct DeviceInspector: View {
+    let model: KodamaModel
+    let output: AudioDevice
+
+    @State private var details: DeviceDetails?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 10) {
+                SpeakerSymbol(symbol: output.symbolName, isActive: model.rooms.isTicked(output))
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(output.name)
+                        .font(.headline)
+                    if let manufacturer = details?.manufacturer {
+                        Text(manufacturer)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+
+            if let details {
+                Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 6) {
+                    InspectorRow(label: "Connection", value: details.connection)
+                    InspectorRow(label: "Sample rate", value: kilohertz(details.sampleRate))
+                    InspectorRow(label: "Format", value: format(details))
+                    InspectorRow(label: "Channels", value: channels(details))
+                    if let latency = details.reportedLatency {
+                        InspectorRow(label: "Driver latency", value: milliseconds(latency))
+                    }
+                    if model.rooms.playsTogether && model.rooms.isTicked(output) {
+                        GridRow {
+                            Divider()
+                                .gridCellColumns(2)
+                        }
+                        InspectorRow(label: "Sync", value: syncStatus)
+                        if dropouts > 0 {
+                            InspectorRow(label: "Dropouts", value: dropouts == 1 ? "1 in the last 10 min" : "\(dropouts) in the last 10 min")
+                        }
+                    }
+                }
+                .font(.callout)
+            }
+
+            if model.engines.isCuttingOut(output) {
+                Label(advice, systemImage: "exclamationmark.triangle.fill")
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(16)
+        .frame(width: 280)
+        .task(id: output.id, loadDetails)
+    }
+
+    private var dropouts: Int {
+        model.engines.dropoutCount(for: output)
+    }
+
+    /// Kodama hears the dropouts on the Mac's side; the cause is nearly always the link.
+    private var advice: String {
+        switch output.transport {
+        case .bluetooth:
+            "It keeps cutting out. Bluetooth reaches about 10 m in the open, much less through walls. Move it closer to the Mac, or away from the Wi-Fi router and microwave."
+        case .airPlay:
+            "It keeps cutting out. AirPlay needs a steady Wi-Fi signal; move it, or the router, so they're closer."
+        default:
+            "It keeps cutting out. Check its cable or connection, and that the Mac isn't too busy."
+        }
+    }
+
+    /// What aligning means for this speaker, in terms of what you hear. The raw
+    /// measurement includes delays every speaker shares, so only the difference is shown.
+    private var syncStatus: String {
+        guard model.rooms.measurement(for: output) != nil, let delay = model.rooms.delay(for: output) else {
+            return "Approximate"
+        }
+        if delay == 0 {
+            return "Sets the pace"
+        }
+        if delay < 0.001 {
+            return "In step"
+        }
+        return "Waits \(milliseconds(delay)) to line up"
+    }
+
+    private func format(_ details: DeviceDetails) -> String {
+        guard let bits = details.bitDepth else {
+            return "Unknown"
+        }
+        return "\(bits)-bit \(details.isFloat ? "float" : "integer")"
+    }
+
+    private func channels(_ details: DeviceDetails) -> String {
+        let outputs = details.outputChannels == 1 ? "Mono" : details.outputChannels == 2 ? "Stereo" : "\(details.outputChannels) channels"
+        return details.inputChannels > 0 ? "\(outputs) · \(details.inputChannels) in" : outputs
+    }
+
+    private func kilohertz(_ rate: Double) -> String {
+        "\((rate / 1000).formatted(.number.precision(.fractionLength(0...1)))) kHz"
+    }
+
+    private func milliseconds(_ seconds: Double) -> String {
+        "\((seconds * 1000).formatted(.number.precision(.fractionLength(0)))) ms"
+    }
+
+    private func loadDetails() async {
+        details = DeviceDetails(device: output)
+    }
+}

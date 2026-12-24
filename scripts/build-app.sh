@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Builds build/Kodo.app from project.yml: the app and its Sound output driver, for Apple
+# Builds build/Kodama.app from project.yml: the app and its Sound output driver, for Apple
 # silicon and Intel. Pass --install to copy it to /Applications.
 #
 # A local build is signed ad hoc, so macOS asks for the microphone and audio capture
@@ -8,16 +8,16 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 xcodegen generate --quiet
-xcodebuild -quiet -project Kodo.xcodeproj -scheme Kodo -configuration Release \
+xcodebuild -quiet -project Kodama.xcodeproj -scheme Kodama -configuration Release \
     -derivedDataPath build/xcode -destination 'generic/platform=macOS' build
 
-rm -rf build/Kodo.app
-cp -R build/xcode/Build/Products/Release/Kodo.app build/Kodo.app
+rm -rf build/Kodama.app
+cp -R build/xcode/Build/Products/Release/Kodama.app build/Kodama.app
 
 if [[ "${1:-}" == "--install" ]]; then
-    rm -rf /Applications/Kodo.app
-    cp -R build/Kodo.app /Applications/
-    echo "Installed /Applications/Kodo.app"
+    rm -rf /Applications/Kodama.app
+    cp -R build/Kodama.app /Applications/
+    echo "Installed /Applications/Kodama.app"
 else
-    echo "Built build/Kodo.app"
+    echo "Built build/Kodama.app"
 fi
