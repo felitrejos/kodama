@@ -36,9 +36,11 @@ enum SpiritShape: String, CaseIterable {
     }
 }
 
-extension AudioDevice {
-    var spirit: SpiritShape {
-        switch symbolName {
+extension SpiritShape {
+    /// The body for a speaker, from its name and how it connects. One that isn't connected,
+    /// whose connection Kodama doesn't keep, goes by its name.
+    init(named name: String, uid: String, transport: AudioDevice.Transport? = nil) {
+        self = switch AudioDevice.symbolName(named: name, transport: transport) {
         case "laptopcomputer": .laptop
         case "display": .display
         case "airpodsmax": .headphones
@@ -46,5 +48,11 @@ extension AudioDevice {
         // Two builds, so two speakers side by side don't look the same.
         default: uid.utf8.reduce(0) { $0 &+ Int($1) }.isMultiple(of: 2) ? .bookshelf : .tower
         }
+    }
+}
+
+extension AudioDevice {
+    var spirit: SpiritShape {
+        SpiritShape(named: name, uid: uid, transport: transport)
     }
 }

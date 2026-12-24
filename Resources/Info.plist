@@ -22,6 +22,16 @@
 	<true/>
 	<key>NSAudioCaptureUsageDescription</key>
 	<string>Kodama captures what your Mac plays so it can replay it through all your speakers in sync.</string>
+	<key>SUAllowsAutomaticUpdates</key>
+	<false/>
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
+	<key>SUFeedURL</key>
+	<string>https://github.com/felitrejos/kodo/releases/download/updates/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>Qy98tV82NO4OhwcvcmY4cTSuiuvmm6yiZ2HxYcm/nR0=</string>
+	<key>SUVerifyUpdateBeforeExtraction</key>
+	<true/>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Kodama listens for a short chirp from each speaker to line them up. After that, while they play, it listens to the music for a few seconds every 10 minutes to keep them in step.</string>
 </dict>

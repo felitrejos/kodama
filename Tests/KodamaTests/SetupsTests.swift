@@ -92,6 +92,13 @@ struct SetupsTests {
         #expect(back.problems.problem(about: .align) == nil)
     }
 
+    @Test func turningMemoryOnStartsWithTheSetupYouAreIn() {
+        let store = newStore(ticks: ["klipsch"])
+        store.settings.remembersSetups = false
+        model([speakers, klipsch], store).rooms.setRemembersSetups(true)
+        #expect(store.settings.setups.map(\.ticks) == [["klipsch"]])
+    }
+
     @Test func pickingKodamaBringsBackTheSetupThatReturned() {
         let store = newStore(ticks: ["speakers", "klipsch"])
         model([speakers, klipsch], store).rooms.outputsWillChange(now: later)

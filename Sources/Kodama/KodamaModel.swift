@@ -1,14 +1,13 @@
 import AppKit
 import CoreAudio
 import Observation
-import ServiceManagement
 
 /// Kodama as a whole: its parts, and what ties them together. The menu reads each part
 /// directly; this carries changes from one part to the engines.
 @MainActor
 @Observable
 final class KodamaModel {
-    private let store: SettingsStore
+    let store: SettingsStore
     let problems: Problems
     let devices: Devices
     let rooms: Rooms
@@ -19,7 +18,7 @@ final class KodamaModel {
 
     /// Whether the menu is showing. While it's open Kodama follows every speaker's level.
     @ObservationIgnored private var isMenuOpen = false
-    private(set) var launchesAtLogin = SMAppService.mainApp.status == .enabled
+
     private init(store: SettingsStore, devices: Devices, apps: [AudioApp], kodamaOutputStatus: KodamaOutput.Status) {
         self.store = store
         self.devices = devices
@@ -78,20 +77,6 @@ final class KodamaModel {
         }
         engines.reconcile()
         rooms.rememberBalance()
-    }
-
-    func setLaunchesAtLogin(_ enabled: Bool) {
-        do {
-            if enabled {
-                try SMAppService.mainApp.register()
-            } else {
-                try SMAppService.mainApp.unregister()
-            }
-            problems.clear()
-        } catch {
-            problems.show("Couldn't change Open at Login: \(error.localizedDescription)", about: .general)
-        }
-        launchesAtLogin = SMAppService.mainApp.status == .enabled
     }
 
     func setMenuOpen(_ open: Bool) {

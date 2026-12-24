@@ -131,9 +131,19 @@ final class Rooms {
 
     /// The speakers you ticked that aren't connected, except those you hid.
     var awaySpeakers: [AwaySpeaker] {
+        away(store.settings.ticks)
+    }
+
+    /// Every speaker Kodama knows from a setup or a tick that isn't connected, except those
+    /// you hid.
+    var absentSpeakers: [AwaySpeaker] {
+        away(Set(store.settings.speakerNames.keys))
+    }
+
+    private func away(_ uids: Set<String>) -> [AwaySpeaker] {
         let settings = store.settings
-        let away = settings.ticks.subtracting(devices.outputs.map(\.uid)).subtracting(settings.hiddenOutputs)
-        return away.compactMap { uid in settings.speakerNames[uid].map { AwaySpeaker(uid: uid, name: $0) } }
+        return uids.subtracting(connected).subtracting(settings.hiddenOutputs)
+            .compactMap { uid in settings.speakerNames[uid].map { AwaySpeaker(uid: uid, name: $0) } }
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
@@ -298,6 +308,12 @@ final class Rooms {
 
     private var connected: Set<String> {
         Set(devices.outputs.map(\.uid))
+    }
+
+    /// Turned on, Kodama starts with the setup you're in.
+    func setRemembersSetups(_ remembers: Bool) {
+        store.settings.remembersSetups = remembers
+        rememberSetup()
     }
 
     /// Keeps who plays now, and how loud, for when the same speakers are connected again.

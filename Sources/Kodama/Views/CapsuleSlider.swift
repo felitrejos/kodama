@@ -87,7 +87,7 @@ struct CapsuleSlider: View {
     /// Taps the trackpad on arriving at a stop, which only a finger on it feels.
     private func move(to next: Double, from gestureStart: Double) {
         if Self.landsOnStop(from: value, to: next) {
-            NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+            Trackpad.tap()
         }
         onChange(next, gestureStart)
     }

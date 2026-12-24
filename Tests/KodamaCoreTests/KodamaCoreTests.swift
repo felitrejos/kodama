@@ -246,3 +246,19 @@ struct DropoutLogTests {
         #expect(log.count(for: "kitchen", at: start.addingTimeInterval(13 * 60)) == 0)
     }
 }
+
+@Suite struct KnockTests {
+    @Test func smallerBlocksRingHigherAndEveryKnockDiesAway() {
+        let small = Knock.samples(pitch: 1_000, sampleRate: 48_000)
+        let big = Knock.samples(pitch: 400, sampleRate: 48_000)
+        #expect(crossings(small) > crossings(big))
+        for knock in [small, big] {
+            #expect(knock.allSatisfy { abs($0) <= 0.5 })
+            #expect(knock.suffix(480).allSatisfy { abs($0) < 0.01 })
+        }
+    }
+
+    private func crossings(_ samples: [Float]) -> Int {
+        zip(samples.prefix(4_800), samples.dropFirst()).count { ($0 < 0) != ($1 < 0) }
+    }
+}

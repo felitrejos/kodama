@@ -7,6 +7,7 @@ import SwiftUI
 final class MenuBarController: NSObject {
     private let model: KodamaModel
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+    private let icon = MenuBarIcon()
     private let panel = Panel()
     private let iconMenu: IconMenu
     private var host: NSView?
@@ -16,9 +17,9 @@ final class MenuBarController: NSObject {
     /// Close the panel when you switch to another app or Space.
     private var leaveObservers: [NSObjectProtocol] = []
 
-    init(model: KodamaModel) {
+    init(model: KodamaModel, openSettings: @escaping () -> Void) {
         self.model = model
-        iconMenu = IconMenu(model: model)
+        iconMenu = IconMenu(openSettings: openSettings)
         super.init()
         let button = item.button!
         button.setAccessibilityLabel("Kodama")
@@ -31,13 +32,19 @@ final class MenuBarController: NSObject {
         item.expandedInterfaceDelegate = self
         button.sendAction(on: .rightMouseUp)
         panel.closes = { [weak self] in self?.close() }
-        Task { [rooms = model.rooms] in
-            var shown: Bool?
-            for await muted in Observations({ rooms.isSoundMuted }) where muted != shown {
-                MenuBarIcon.show(muted: muted, on: button)
-                shown = muted
+        icon.place(in: button)
+        Task { [icon] in
+            var shown: IconLook?
+            for await look in Observations({ IconLook(isMuted: model.rooms.isSoundMuted, hasRedRope: model.store.settings.showsRope) }) where look != shown {
+                icon.show(muted: look.isMuted, redRope: look.hasRedRope)
+                shown = look
             }
         }
+    }
+
+    private struct IconLook: Equatable {
+        let isMuted: Bool
+        let hasRedRope: Bool
     }
 
     @objc private func clicked() {

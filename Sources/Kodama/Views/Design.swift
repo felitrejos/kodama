@@ -29,3 +29,8 @@ enum Design {
         reducingMotion ? nil : animation
     }
 }
+
+extension Color {
+    /// The red of the spirits' rope.
+    static let rope = Color(red: 0.9, green: 0.27, blue: 0.14)
+}

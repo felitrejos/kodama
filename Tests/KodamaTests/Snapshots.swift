@@ -2,10 +2,9 @@ import AppKit
 import SwiftUI
 import Testing
 
-/// Pictures of the panel for a person to look at, written to the folder in `SNAPSHOTS`
-/// (`TEST_RUNNER_SNAPSHOTS` through xcodebuild), in the default blue accent whatever this
-/// Mac's is. Nothing is compared. `menu-sync-*` and
-/// `menu-output-*` are the README's, in `assets/screenshots`.
+/// Pictures of the panel, Settings, the update window and the opening for a person to look at,
+/// written to the folder in `SNAPSHOTS` (`TEST_RUNNER_SNAPSHOTS` through xcodebuild). Nothing
+/// is compared. `menu-sync-*` and `apps-*` are the README's, in `assets/screenshots`.
 @MainActor
 @Suite(.enabled(if: ProcessInfo.processInfo.environment["SNAPSHOTS"] != nil))
 struct Snapshots {
@@ -38,6 +37,44 @@ struct Snapshots {
         try await shot("problem-microphone", microphoneProblem, .light)
         try await shot("reduce-transparency", PreviewData.model(), .light) { AnyView($0.environment(\._accessibilityReduceTransparency, true)) }
         try await shot("reduce-motion", PreviewData.model(), .light) { AnyView($0.environment(\._accessibilityReduceMotion, true)) }
+    }
+
+    @Test func settings() async throws {
+        for scheme in [ColorScheme.light, .dark] {
+            for pane in SettingsPane.allCases {
+                let model = PreviewData.model(kodamaOutputStatus: .installed, hiddenApps: ["Dia"])
+                let view = SettingsView(model: model, updates: NoUpdates(), playWelcome: {}, pane: pane).environment(\.appearsActive, true)
+                let window = GlassWindow(size: SettingsView.size, content: view)
+                window.appearance = NSAppearance(named: scheme == .light ? .aqua : .darkAqua)
+                window.makeKeyAndOrderFront(nil)
+                try await Task.sleep(for: .milliseconds(700))
+                try capture(window, as: "settings-\(pane.id)-\(scheme == .light ? "light" : "dark")")
+                window.close()
+            }
+        }
+    }
+
+    @Test func update() async throws {
+        let steps: [(String, UpdateStep)] = [
+            ("found", .found(version: "1.1.0", notes: ["Every speaker is a wooden spirit in a clearing at the top of the panel.", "Kodama remembers each setup, and how loud it was.", "App volumes moved behind Apps in the panel."]) { _ in }),
+            ("updating", .updating {}),
+            ("current", .message(title: "Kodama is up to date", detail: "You have 1.0.0, the newest version.") {}),
+        ]
+        for (name, step) in steps {
+            let status = UpdateStatus(step: step)
+            status.progress = 0.62
+            let window = GlassWindow(size: step.size, controls: [], content: UpdateView(status: status).environment(\.appearsActive, true))
+            window.makeKeyAndOrderFront(nil)
+            try await Task.sleep(for: .milliseconds(700))
+            try capture(window, as: "update-\(name)")
+            window.close()
+        }
+    }
+
+    private final class NoUpdates: Updates {
+        var checksAutomatically = true
+        let canCheck = true
+        func check() {}
     }
 
     private func shot(_ name: String, _ model: KodamaModel, _ scheme: ColorScheme, keys: [Key] = [], environment: (AnyView) -> AnyView = { $0 }) async throws {

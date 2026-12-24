@@ -6,9 +6,9 @@ import Testing
 struct MenuBarIconTests {
     @Test func mutedPutsTheSpiritToSleep() throws {
         let images = try [false, true].map { muted in
-            let button = NSStatusBarButton()
-            MenuBarIcon.show(muted: muted, on: button)
-            let image = try #require(button.image)
+            let icon = MenuBarIcon()
+            icon.show(muted: muted, redRope: false)
+            let image = try #require(icon.image)
             #expect(image.isTemplate)
             return image.tiffRepresentation
         }

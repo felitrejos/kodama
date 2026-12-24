@@ -8,7 +8,6 @@ struct LivingSpirit: View {
     /// What it looks at, from between its eyes, in points; nil looks at you.
     var target: CGPoint?
     var showsBack = false
-    var warmth = 0.0
     /// It hops each time this goes up.
     var knocks = 0
 
@@ -21,7 +20,6 @@ struct LivingSpirit: View {
             .animation(.spring(duration: 0.35, bounce: 0.1), value: target)
             .animation(.spring(duration: 0.7, bounce: 0.15), value: showsBack)
             .animation(.easeInOut(duration: 0.08), value: blinks)
-            .animation(.easeInOut(duration: 0.9), value: warmth)
             .keyframeAnimator(initialValue: Hop(), trigger: reduceMotion ? 0 : knocks) { spirit, hop in
                 spirit
                     .scaleEffect(x: 1 + hop.squash * 0.7, y: 1 - hop.squash, anchor: .bottom)
@@ -51,7 +49,7 @@ struct LivingSpirit: View {
     }
 
     private var pose: SpiritPose {
-        var pose = SpiritPose(wakefulness: isAwake ? (blinks ? 0.08 : 1) : 0, warmth: warmth)
+        var pose = SpiritPose(wakefulness: isAwake ? (blinks ? 0.08 : 1) : 0)
         if let target, isAwake {
             // Far things turn the head as far as it goes; near ones only a little.
             let reach = 5 * unit
