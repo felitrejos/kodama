@@ -2,7 +2,7 @@
 
 What changed in each version of Kodama.
 
-## 1.0.0, unreleased
+## 1.0.0, 24 December 2026
 
 Kodo is now Kodama, with a new icon, a new panel and a welcome you play yourself.
 
