@@ -14,6 +14,8 @@ final class Engines {
     @ObservationIgnored var kodamaEngineStopping: () -> Void = {}
     /// Called after every reconcile, which may have started or stopped Kodama's engine.
     @ObservationIgnored var reconciled: () -> Void = {}
+    /// Called when a speaker playing together with others drops out or its link changes.
+    @ObservationIgnored var droppedOut: () -> Void = {}
     /// Called with the reason when the speakers playing together couldn't start, before the
     /// engines are matched to what's needed once more.
     @ObservationIgnored var couldNotPlayTogether: (String) -> Void = { _ in }
@@ -40,6 +42,8 @@ final class Engines {
         }
     }
 
+    /// How far down speakers are turned while the sync check listens to another.
+    @ObservationIgnored private var fades: [String: Float] = [:]
     @ObservationIgnored private var slots: [Destination: Slot] = [:]
     /// How each device an engine plays through looked when its engine started.
     @ObservationIgnored private var deviceStates: [AudioObjectID: DeviceState] = [:]
@@ -139,22 +143,24 @@ final class Engines {
         if destination == .kodama {
             kodamaEngineStopping()
         }
-        slots[destination] = nil
+        slots.removeValue(forKey: destination)?.engine.stop()
     }
 
-    /// Applies every engine's delays and volumes. Only the sync engine lines speakers up; the
-    /// sync check moves one a little later while it listens, to tell its arrival apart from
-    /// the others.
-    func applyMix(moving movedOutput: AudioDevice? = nil) {
+    /// Turns speakers playing together down for a moment, by UID, on top of their own volume.
+    func fade(_ levels: [String: Float]) {
+        fades = levels
+        applyMix()
+    }
+
+    /// Applies every engine's delays and volumes. Only the sync engine lines speakers up.
+    func applyMix() {
         for slot in slots.values {
-            var delays: [String: Double] = [:]
-            if slot.setup.isSync {
-                delays = rooms.delays
-                if let movedOutput {
-                    delays[movedOutput.uid, default: 0] += SyncChecker.shift
-                }
+            guard slot.setup.isSync else {
+                slot.engine.apply(delays: [:], gains: devices.kodamaGains)
+                continue
             }
-            slot.engine.apply(delays: delays, gains: devices.kodamaGains)
+            let gains = fades.merging(devices.kodamaGains) { $0 * $1 }
+            slot.engine.apply(delays: rooms.delays, gains: gains)
         }
         applyAppGains()
     }
@@ -319,6 +325,7 @@ final class Engines {
     private func recordDropout(_ uid: String) {
         dropoutLog.record(uid, at: .now)
         updateCuttingOut()
+        droppedOut()
     }
 
     private func updateCuttingOut() {

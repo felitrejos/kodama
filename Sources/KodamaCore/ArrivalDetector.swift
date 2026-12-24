@@ -18,7 +18,7 @@ public enum ArrivalDetector {
             return nil
         }
 
-        let correlation = CrossCorrelation.correlate(reference, with: recording, phaseOnly: false)
+        let correlation = CrossCorrelation.correlate(reference, with: recording)
         let searchCount = recording.count - reference.count + 1
 
         var bestFrame = 0

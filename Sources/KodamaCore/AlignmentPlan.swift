@@ -57,6 +57,20 @@ public enum AlignmentPlan {
         return (value, spread(Array(best)))
     }
 
+    /// Where runs that creep steadily up or down have got to by the last one, or nil when they
+    /// don't. A wireless speaker that just started does that while it fills its buffer. Any two
+    /// runs are on some line, so it takes three.
+    public static func latest(ofCreeping runs: [(time: Double, value: Double)], tolerance: Double, minimumAgreeing: Int) -> (value: Double, spread: Double)? {
+        var slopes: [Double] = []
+        for (index, run) in runs.enumerated() {
+            slopes += runs[(index + 1)...].map { ($0.value - run.value) / ($0.time - run.time) }
+        }
+        guard let slope = combine(slopes), abs(slope) <= SettlingCurve.fastestCreep, let last = runs.last else {
+            return nil
+        }
+        return consensus(runs.map { $0.value + slope * (last.time - $0.time) }, tolerance: tolerance, minimumAgreeing: max(minimumAgreeing, 3))
+    }
+
     /// How far apart the runs were, so the UI can flag a shaky calibration.
     public static func spread(_ measurements: [Double]) -> Double {
         guard let low = measurements.min(), let high = measurements.max() else {

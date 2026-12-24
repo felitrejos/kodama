@@ -153,17 +153,50 @@ struct MusicAlignerTests {
         }
     }
 
-    @Test func findsBothSpeakersInARecording() {
-        let program = music(count: 48_000, seed: 3)
-        var recording = [Float](repeating: 0, count: 48_000 + 24_000)
-        for (index, sample) in program.enumerated() {
-            recording[index + 12_000] += sample
-            recording[index + 12_912] += 0.7 * sample
+    private static let rate = 48_000.0
+
+    /// Three seconds from the middle of some music, and what a microphone hears around then
+    /// from a speaker that's `latency` late and `creep` later every second, with a louder
+    /// reflection behind it and a noisy room around it.
+    private func listen(latency: Double, creep: Double = 0, noise: Float) -> (reference: [Float], recording: [Float]) {
+        let program = music(count: Int(6 * Self.rate), seed: 3)
+        let room = music(count: Int(4.5 * Self.rate), seed: 11)
+        let start = 1.0
+        let recording = room.indices.map { index in
+            let elapsed = Double(index) / Self.rate - MusicAligner.margin
+            func played(_ delay: Double) -> Float {
+                let position = (start + elapsed - delay - creep * elapsed) * Self.rate
+                let fraction = Float(position - position.rounded(.down))
+                return program[Int(position)] * (1 - fraction) + program[Int(position) + 1] * fraction
+            }
+            return 0.6 * played(latency) + 0.8 * played(latency + 0.0137) + noise * room[index]
         }
+        return (Array(program[Int(start * Self.rate)..<Int((start + 3) * Self.rate)]), recording)
+    }
 
-        let arrivals = MusicAligner.arrivals(of: program, in: recording, maximumLag: 24_000, separation: 48)
+    @Test(arguments: [(0.012, 0, 0.5), (0.242, 0, 2), (0.200, 0.000_75, 0.5), (0.480, -0.000_5, 0.5)] as [(Double, Double, Float)])
+    func hearsWhenASpeakersMusicArrives(latency: Double, creep: Double, noise: Float) throws {
+        let (reference, recording) = listen(latency: latency, creep: creep, noise: noise)
+        let arrival = try #require(MusicAligner.arrival(of: reference, in: recording, sampleRate: Self.rate))
+        #expect(abs(arrival - latency - 1.5 * creep) < 0.002)
+    }
 
-        #expect(Set(arrivals.prefix(2)) == [12_000, 12_912])
+    /// The same speaker is heard straight, off a wall and from its other half. Going back and
+    /// forth between those would look like it's moving.
+    @Test(arguments: [0.242, 0.242 + 0.0137])
+    func staysWithTheArrivalItWasFollowing(followed: Double) throws {
+        let (reference, recording) = listen(latency: 0.242, noise: 0.5)
+        let window = (followed - 0.03)...(followed + 0.03)
+        let arrival = try #require(MusicAligner.arrival(of: reference, in: recording, sampleRate: Self.rate, within: window))
+        #expect(abs(arrival - followed) < 0.002)
+    }
+
+    @Test func hearsNothingInARoomWithoutTheMusic() {
+        let (reference, recording) = listen(latency: 0.2, noise: 0)
+        let room = music(count: recording.count, seed: 11)
+        #expect(MusicAligner.arrival(of: reference, in: room, sampleRate: Self.rate) == nil)
+        #expect(MusicAligner.arrival(of: reference, in: recording, sampleRate: Self.rate, within: 0.3...0.38) == nil)
+        #expect(MusicAligner.arrival(of: reference, in: [Float](repeating: 0, count: Int(3.6 * Self.rate)), sampleRate: Self.rate) == nil)
     }
 
     @Test func resamplesToTheRequestedLength() {
@@ -172,29 +205,94 @@ struct MusicAlignerTests {
     }
 }
 
-struct SyncCheckTests {
-    @Test func attributesEachArrivalByWhichOneMoved() throws {
-        let baseline = [0.250, 0.269]
-        let shifted = ["klipsch": [0.255, 0.269], "speakers": [0.250, 0.274]]
-
-        let arrivals = try #require(SyncCheck.arrivals(baseline: baseline, shifted: shifted, shift: 0.005))
-
-        #expect(abs(arrivals["klipsch", default: 0] - 0.250) < 1e-9)
-        #expect(abs(arrivals["speakers", default: 0] - 0.269) < 1e-9)
-        let corrections = try #require(SyncCheck.corrections(for: arrivals))
-        #expect(abs(corrections["klipsch", default: 0] - 0.019) < 1e-9)
-        #expect(corrections["speakers"] == 0)
+struct SyncTrackerTests {
+    /// Plays `latencies`, each a speaker's delay some seconds after it started, for `minutes`
+    /// with a tracker moving them, and says how far apart they were heard at every listen.
+    private func follow(for minutes: Double, _ latencies: [String: (Double) -> Double]) -> (tracker: SyncTracker<String>, listens: [(time: Double, spread: Double)]) {
+        var tracker = SyncTracker<String>()
+        var delays: [String: Double] = [:]
+        var listens: [(Double, Double)] = []
+        // Fading the others out, listening and working it out take a while too.
+        let listening = 5.0
+        var time = Double(tracker.wait.components.seconds) + listening
+        while time < minutes * 60 {
+            let arrivals = Dictionary(uniqueKeysWithValues: latencies.map { ($0.key, $0.value(time) + delays[$0.key, default: 0]) })
+            listens.append((time, arrivals.values.max()! - arrivals.values.min()!))
+            if case .move(let corrections) = tracker.heard(arrivals) {
+                delays.merge(corrections) { $0 + $1 }
+            }
+            time += Double(tracker.wait.components.seconds) + listening
+        }
+        return (tracker, listens)
     }
 
-    @Test func overlappingArrivalsSplitWhenShifted() throws {
-        let arrivals = try #require(SyncCheck.arrivals(baseline: [0.250], shifted: ["a": [0.250, 0.255], "b": [0.250, 0.255]], shift: 0.005))
-        #expect(arrivals == ["a": 0.250, "b": 0.250])
-        #expect(SyncCheck.corrections(for: arrivals) == nil)
+    @Test func followsASpeakerUntilItSettles() {
+        // Measured on a Bluetooth speaker: 190 ms at first, 0.73 ms more every second, then 247 ms.
+        let (tracker, listens) = follow(for: 30, ["mac": { _ in 0.2706 }, "bluetooth": { min(0.19 + 0.00073 * $0, 0.247) }])
+        #expect(tracker.isInStep)
+        #expect(listens.dropFirst(2).allSatisfy { $0.spread < 0.02 })
+        #expect(listens.filter { $0.time > 120 }.allSatisfy { $0.spread < SyncCheck.unheard })
+        #expect(listens.count < 18, "It leaves speakers in step alone")
     }
 
-    @Test func refusesAmbiguousOrLargeResults() {
-        #expect(SyncCheck.arrivals(baseline: [0.25, 0.26], shifted: ["a": [0.31]], shift: 0.005) == nil)
-        #expect(SyncCheck.corrections(for: ["a": 0.20, "b": 0.30]) == nil)
+    @Test func followsASpeakerThatStartsInStepButIsStillSettling() {
+        let (tracker, listens) = follow(for: 5, ["mac": { _ in 0.2 }, "bluetooth": { min(0.195 + 0.00073 * $0, 0.24) }])
+        #expect(tracker.isInStep)
+        #expect(listens.allSatisfy { $0.spread < 0.025 })
+    }
+
+    @Test func linesUpSpeakersOfEveryKindOnce() {
+        let (tracker, listens) = follow(for: 10, ["usb": { _ in 0.012 }, "bluetooth": { _ in 0.18 }, "airplay": { _ in 0.21 }])
+        #expect(tracker.isInStep)
+        #expect(listens.dropFirst(2).allSatisfy { $0.spread < 1e-9 })
+    }
+
+    @Test func aWildListenNeverMovesASettlingSpeaker() {
+        // What two listens in a row came back with on a real pair, the first one wrong.
+        var tracker = SyncTracker<String>()
+        #expect(tracker.heard(["mac": 0.2706, "bluetooth": 0.0058]) == .wait)
+        #expect(tracker.heard(["mac": 0.2706, "bluetooth": 0.2121]) == .wait)
+        guard case .move(let corrections) = tracker.heard(["mac": 0.2706, "bluetooth": 0.2198]) else {
+            Issue.record("Two that agree are believed")
+            return
+        }
+        #expect(abs(corrections["bluetooth", default: 0] - 0.0508) < 1e-9)
+    }
+
+    @Test func oneOddListenMovesNothingButTwoAlikeDo() {
+        var tracker = SyncTracker<String>()
+        #expect(tracker.heard(["a": 0.27, "b": 0.27]) == .keep)
+        #expect(tracker.heard(["a": 0.27, "b": 0.255]) == .wait)
+        #expect(tracker.heard(["a": 0.27, "b": 0.27]) == .keep)
+        #expect(tracker.heard(["a": 0.27, "b": 0.255]) == .wait)
+        #expect(tracker.wait == .seconds(4))
+        #expect(tracker.isInStep)
+        guard case .move(let corrections) = tracker.heard(["a": 0.27, "b": 0.256]) else {
+            Issue.record("The second listen like it is believed")
+            return
+        }
+        #expect(abs(corrections["b", default: 0] - 0.014) < 1e-9)
+        #expect(!tracker.isInStep)
+
+        #expect(tracker.heard(["a": 0.27, "b": 0.27]) == .keep)
+        #expect(tracker.heard(["a": 0.27, "b": 0.262]) == .wait)
+        #expect(tracker.heard(["a": 0.262, "b": 0.27]) == .wait, "Two that contradict each other aren't")
+    }
+
+    @Test func givesUpOnSpeakersItCannotHearButKeepsTrying() {
+        var tracker = SyncTracker<String>()
+        for _ in 0..<3 {
+            #expect(tracker.heard(nil) == .wait)
+            #expect(tracker.wait == .seconds(10), "They may still be settling")
+        }
+        #expect(tracker.isLost)
+        #expect(tracker.heard(["a": 0.2, "b": 0.6]) == .wait, "Too far apart to believe")
+        #expect(tracker.wait == .seconds(20))
+        #expect(tracker.heard(["a": 0.27, "b": 0.27]) == .keep)
+        #expect(!tracker.isLost)
+        tracker.disturb()
+        #expect(!tracker.isInStep)
+        #expect(tracker.wait == .seconds(4))
     }
 }
 
@@ -208,6 +306,17 @@ struct ConsensusTests {
     @Test func refusesWhenRunsDisagree() {
         #expect(AlignmentPlan.consensus([0.36, 0.46, 0.41, 0.39, 0.50], tolerance: 0.003, minimumAgreeing: 3) == nil)
         #expect(AlignmentPlan.consensus([0.36, 0.3601], tolerance: 0.003, minimumAgreeing: 3) == nil)
+    }
+
+    @Test func aSpeakerStillSettlingCountsWhereItHasGotTo() throws {
+        // Beeps on a Bluetooth speaker a minute after it started.
+        let creeping = [(1.6, 0.23735), (4.9, 0.23910), (8.2, 0.24158), (11.5, 0.24240), (14.8, 0.24454)]
+        let result = try #require(AlignmentPlan.latest(ofCreeping: creeping, tolerance: 0.003, minimumAgreeing: 3))
+        #expect(abs(result.value - 0.2445) < 0.001)
+        let scattered = [(1.6, 0.36), (4.9, 0.46), (8.2, 0.41), (11.5, 0.39), (14.8, 0.50)]
+        #expect(AlignmentPlan.latest(ofCreeping: scattered, tolerance: 0.003, minimumAgreeing: 3) == nil)
+        #expect(AlignmentPlan.latest(ofCreeping: [(0, 0.05), (3, 0.41), (6, 0.18)], tolerance: 0.003, minimumAgreeing: 2) == nil, "A line goes through any two")
+        #expect(AlignmentPlan.latest(ofCreeping: [(0, 0.2), (3, 0.3), (6, 0.4)], tolerance: 0.003, minimumAgreeing: 3) == nil, "No speaker creeps that fast")
     }
 }
 

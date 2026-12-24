@@ -34,6 +34,10 @@ final class Rooms {
     /// Whether they brought a remembered setup back when they connected, until macOS switches
     /// to one of them by itself, as it does once.
     @ObservationIgnored private var broughtSetupBack = false
+    /// How much later the sync check plays speakers for now, by UID, on top of what's saved.
+    private var following: [String: Double] = [:]
+    /// How much later speakers that are still settling play, by UID, on top of that.
+    private var leads: [String: Double] = [:]
     private let store: SettingsStore
     private let devices: Devices
     private let problems: Problems
@@ -151,8 +155,18 @@ final class Rooms {
         store.settings.ticks.contains(output.uid)
     }
 
+    /// Whether the speakers playing together go by what they report, rather than by what the
+    /// microphone heard.
     var needsCalibration: Bool {
-        activeOutputs.count > 1 && activeOutputs.contains { measurements[$0.uid] == nil }
+        guard activeOutputs.count > 1, let leadSpeaker else {
+            return false
+        }
+        return alignment?.isAligned(ledBy: leadSpeaker.uid) != true
+    }
+
+    /// Whether a microphone in the room could hear every speaker playing.
+    var canAllBeHeard: Bool {
+        !activeOutputs.contains { $0.isWorn || isMuted($0) }
     }
 
     /// Everything you hear is muted: every speaker playing together, or the Mac's output.
@@ -181,6 +195,11 @@ final class Rooms {
         return active.first { $0.transport == .builtIn } ?? active.first
     }
 
+    /// How long the slowest of the speakers playing says it takes, in seconds.
+    var slowestLatency: Double {
+        activeOutputs.map { devices.reportedLatency(of: $0) }.max() ?? 0
+    }
+
     /// The speakers playing together, whose alignment results apply now.
     var playingSet: Set<String> {
         Set(activeOutputs.map(\.uid))
@@ -200,18 +219,26 @@ final class Rooms {
         return alignment.measurements
     }
 
+    /// How the wireless speakers playing settle after they start, if they've been heard doing it.
+    var settlingCurves: [String: SettlingCurve] {
+        guard let alignment, alignment.settlingLeadUID == leadSpeaker?.uid else {
+            return [:]
+        }
+        return alignment.settling
+    }
+
     /// How long each playing speaker waits so they sound as one.
     var delays: [String: Double] {
-        let active = activeOutputs
-        let latencies = Dictionary(uniqueKeysWithValues: active.compactMap { output in
-            measurements[output.uid].map { (output.uid, $0.latency) }
-        })
-        let drifts = alignment?.drifts ?? [:]
+        // One that wasn't measured counts as the slowest, so nobody waits for it.
+        let measurements = measurements
+        let slowest = measurements.values.map(\.latency).max() ?? 0
+        let latencies = playingSet.reduce(into: [:]) { $0[$1] = measurements[$1]?.latency ?? slowest }
+        let drifts = (alignment?.drifts ?? [:]).merging(following) { $0 + $1 }
         var delays = AlignmentPlan.delays(latencies: latencies, corrections: drifts)
-        for output in active where delays[output.uid] == nil {
-            delays[output.uid] = max(drifts[output.uid] ?? 0, 0)
-        }
-        return delays
+        delays.merge(leads.filter { delays.keys.contains($0.key) }) { $0 + $1 }
+        // Corrections add up, and nobody has to wait for the wait they share.
+        let shared = delays.values.min() ?? 0
+        return delays.mapValues { $0 - shared }
     }
 
     func measurement(for output: AudioDevice) -> Measurement? {
@@ -506,7 +533,7 @@ final class Rooms {
         guard heard.count > 1 else {
             return
         }
-        let isAligned = store.settings.alignments.contains { $0.speakers == heard && $0.measuredLeadUID == leadUID && heard.isSubset(of: $0.measurements.keys) }
+        let isAligned = store.settings.alignments.contains { $0.speakers == heard && $0.isAligned(ledBy: leadUID) }
         if heard.contains(leadUID), !isAligned {
             record(outcome, leadUID: leadUID, for: heard)
         }
@@ -536,15 +563,66 @@ final class Rooms {
             }
             // Fresh measurements start clean; old automatic corrections no longer apply.
             alignment.drifts = [:]
+            alignment.listenedLeadUID = nil
             alignment.calibratedAt = .now
+        }
+        if speakers == playingSet {
+            following = [:]
         }
         changed(.mix)
     }
 
-    /// Adds the extra delay the sync check heard each speaker needs.
-    func addDrifts(_ corrections: [String: Double]) {
-        updateAlignment(of: playingSet) { $0.drifts.merge(corrections) { $0 + $1 } }
+    /// Plays speakers this much later, as far as the sync check can tell so far. It's only
+    /// saved once they're heard in step, since a speaker that just started is still moving.
+    func follow(_ corrections: [String: Double]) {
+        following.merge(corrections) { $0 + $1 }
         changed(.mix)
+    }
+
+    /// Plays speakers later while they settle, by UID.
+    func makeUp(for leads: [String: Double]) {
+        guard leads != self.leads else {
+            return
+        }
+        self.leads = leads
+        changed(.mix)
+    }
+
+    /// Leaves speakers where they are, without making up for how they settle anymore.
+    func stopMakingUp() {
+        following.merge(leads) { $0 + $1 }
+        leads = [:]
+        changed(.mix)
+    }
+
+    /// Goes back to what's saved, for speakers that started over.
+    func stopFollowing() {
+        following = [:]
+        leads = [:]
+        changed(.mix)
+    }
+
+    /// Saves the delays that brought the speakers playing together in step, and how they
+    /// settled.
+    func keepInStep(settling: [String: SettlingCurve] = [:]) {
+        let lead = leadSpeaker?.uid
+        let speakers = playingSet
+        updateAlignment(of: speakers) { alignment in
+            // What another lead measured would come back on top if it led again.
+            if alignment.measuredLeadUID != lead {
+                alignment.measurements = [:]
+            }
+            alignment.drifts.merge(following) { $0 + $1 }
+            let shared = speakers.map { alignment.drifts[$0, default: 0] }.min() ?? 0
+            alignment.drifts = speakers.reduce(into: [:]) { $0[$1] = alignment.drifts[$1, default: 0] - shared }
+            if !settling.isEmpty {
+                alignment.settling = alignment.settlingLeadUID == lead ? alignment.settling.merging(settling) { $1 } : settling
+                alignment.settlingLeadUID = lead
+            }
+            alignment.listenedLeadUID = lead
+            alignment.calibratedAt = .now
+        }
+        following = [:]
     }
 
     private func updateAlignment(of speakers: Set<String>, _ update: (inout SpeakerSet) -> Void) {

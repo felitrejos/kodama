@@ -59,6 +59,7 @@ final class KodamaModel {
         mixer.changed = handle
         engines.kodamaEngineStopping = { [weak alignment] in alignment?.cancelCalibration() }
         engines.reconciled = { [weak alignment] in alignment?.followSyncEngine() }
+        engines.droppedOut = { [weak alignment] in alignment?.listenSoon() }
         engines.couldNotPlayTogether = { [weak rooms] in rooms?.holdToLead(because: $0) }
         devices.listen(
             devicesChanged: { [weak self] in self?.devicesChanged() },

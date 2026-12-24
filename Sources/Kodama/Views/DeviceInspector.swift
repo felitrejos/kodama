@@ -37,6 +37,9 @@ struct DeviceInspector: View {
                                 .gridCellColumns(2)
                         }
                         InspectorRow(label: "Sync", value: syncStatus)
+                        if let check = model.alignment.lastSyncCheck, check.speakers == model.rooms.playingSet {
+                            InspectorRow(label: "Listened", value: listened(check))
+                        }
                         if dropouts > 0 {
                             InspectorRow(label: "Dropouts", value: dropouts == 1 ? "1 in the last 10 min" : "\(dropouts) in the last 10 min")
                         }
@@ -73,10 +76,20 @@ struct DeviceInspector: View {
         }
     }
 
+    private func listened(_ check: Alignment.SyncChecked) -> String {
+        let when = check.date.formatted(.relative(presentation: .named))
+        guard !check.corrections.isEmpty else {
+            return "\(when), in step"
+        }
+        // The others wait for the last one heard.
+        let correction = check.corrections[output.uid] ?? 0
+        return correction > 0 ? "\(when), moved \(milliseconds(correction))" : "\(when), moved the others"
+    }
+
     /// What aligning means for this speaker, in terms of what you hear. The raw
     /// measurement includes delays every speaker shares, so only the difference is shown.
     private var syncStatus: String {
-        guard model.rooms.measurement(for: output) != nil, let delay = model.rooms.delay(for: output) else {
+        guard !model.rooms.needsCalibration, let delay = model.rooms.delay(for: output) else {
             return "Approximate"
         }
         if delay == 0 {

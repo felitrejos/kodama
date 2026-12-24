@@ -37,9 +37,9 @@ spirit in a clearing: awake if it's playing, asleep if it isn't.
 - **Every setup comes back on its own.** Kodama remembers who plays, and how
   loud, for the speakers you have connected. Sit down at your desk, and your
   desk speakers are playing.
-- **Align for an exact match.** Speakers line up on their own. Click Align and
-  Kodama plays a short chirp through each one, listens with your Mac's
-  microphone, and remembers the result.
+- **They line up on their own.** Kodama listens to your music with your Mac's
+  microphone and lines the speakers up. Click Align to do it right away, with a
+  short chirp from each one. The button says In sync once they are.
 - **A volume for every app.** Turn an app down, mute it, or send it to other
   speakers, like a call on your AirPods.
 - **A volume for your monitor**, even on HDMI or DisplayPort, where macOS has
@@ -68,15 +68,30 @@ Kodama needs macOS 27 or later.
 
 ## Questions
 
-**Do I have to align?** No. Aligning measures your speakers for an exact match,
-which helps most with cheap Bluetooth speakers or one across the room.
+**Do I have to align?** No. Once Kodama may use the microphone, it lines new
+speakers up while your music plays. Aligning is quicker.
 
 **Why does Kodama record system audio?** To play what your apps play on each
 speaker at the right volume and moment. Nothing is saved or sent anywhere.
 
-**Why the microphone?** To hear your speakers while you align them, and for a
-few seconds every ten minutes while they play after that. Kodama never keeps what
-it hears.
+**Why the microphone?** To hear your speakers when you align them, soon after they
+start playing together or one cuts out, and now and then after that. While
+they stay in step it listens less and less, down to every 20 minutes, and not at
+all once speakers that are all wired have been heard in step. To hear one
+speaker, it turns the others down for a few seconds. Kodama never keeps what it
+hears, and you can turn the listening off in Settings.
+
+**Why isn't it In sync yet?** A Bluetooth speaker drifts for a minute or so after it
+starts. The first time, Kodama follows it by ear until it settles. Then it knows how
+that speaker settles, and makes up for it from the start. It needs music playing loud
+enough for your Mac to hear every speaker. It can't hear headphones, so it doesn't
+listen while AirPods or wired headphones play along. If three tries never hear one of
+the speakers, it leaves them be until they start again, one cuts out or you click
+Align. While one is muted, it doesn't listen either.
+
+**Why do my key clicks or a game sound late?** Speakers playing together wait for the
+slowest one. Send that app to your Mac's own speakers under Apps, and it plays there
+right away.
 
 **Does it add delay?** Speakers playing together wait for the slowest one,
 usually a Bluetooth speaker at about a quarter of a second. That's fine for

@@ -84,6 +84,12 @@ extension AudioObjectID {
             "Writing property \(selector)")
     }
 
+    /// What each output stream says it plays through, like speakers or headphones.
+    var outputTerminals: [UInt32] {
+        let streams = (try? readArray(kAudioDevicePropertyStreams, scope: kAudioObjectPropertyScopeOutput, of: AudioObjectID.self)) ?? []
+        return streams.compactMap { try? $0.read(kAudioStreamPropertyTerminalType, default: UInt32(0)) }
+    }
+
     /// Channel count of each stream, in the order the IOProc sees the buffers.
     func streamChannelCounts(scope: AudioObjectPropertyScope) -> [Int] {
         var address = Self.address(kAudioDevicePropertyStreamConfiguration, scope: scope)

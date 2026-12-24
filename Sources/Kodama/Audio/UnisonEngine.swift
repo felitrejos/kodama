@@ -26,6 +26,7 @@ final class UnisonEngine {
     private var overloadListener: AudioObjectPropertyListenerBlock?
     private let state: RenderState
     private var procID: AudioDeviceIOProcID?
+    private var isStopped = false
     /// Rates the outputs ran at before Kodama switched them, restored on teardown.
     private let originalSampleRates: [AudioDevice: Double]
 
@@ -105,8 +106,6 @@ final class UnisonEngine {
 
     isolated deinit {
         stop()
-        AudioHardwareDestroyAggregateDevice(aggregateID)
-        Self.restore(originalSampleRates)
     }
 
     private static func restore(_ sampleRates: [AudioDevice: Double]) {
@@ -155,18 +154,24 @@ final class UnisonEngine {
         }
     }
 
+    /// Stops for good and puts the speakers' sample rates back. Something may still be
+    /// listening through this engine, so waiting for it to go would change the rates under the
+    /// engine that plays through these speakers next.
     func stop() {
-        guard let procID else {
+        guard !isStopped else {
             return
         }
+        isStopped = true
         if let overloadListener {
             var overloadAddress = AudioObjectID.address(kAudioDeviceProcessorOverload)
             AudioObjectRemovePropertyListenerBlock(aggregateID, &overloadAddress, DispatchQueue.global(qos: .utility), overloadListener)
-            self.overloadListener = nil
         }
-        AudioDeviceStop(aggregateID, procID)
-        AudioDeviceDestroyIOProcID(aggregateID, procID)
-        self.procID = nil
+        if let procID {
+            AudioDeviceStop(aggregateID, procID)
+            AudioDeviceDestroyIOProcID(aggregateID, procID)
+        }
+        AudioHardwareDestroyAggregateDevice(aggregateID)
+        Self.restore(originalSampleRates)
     }
 
     /// Applies delays and volumes keyed by device UID. Outputs not in the dictionaries get no delay.

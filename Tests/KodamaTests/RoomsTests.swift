@@ -1,3 +1,5 @@
+import Foundation
+import KodamaCore
 import Testing
 
 @MainActor
@@ -114,6 +116,13 @@ struct RoomsTests {
         better.measurements["klipsch"]?.latency = 0.3
         model.rooms.keepOpening(better, leadUID: "klipsch", playing: false)
         #expect(model.store.settings.alignments.last?.measurements["klipsch"]?.latency == 0.2)
+
+        var listened = SpeakerSet(speakers: ["speakers", "klipsch"])
+        listened.listenedLeadUID = "klipsch"
+        listened.drifts = ["speakers": 0.02]
+        model.store.settings.alignments = [listened]
+        model.rooms.keepOpening(better, leadUID: "klipsch", playing: false)
+        #expect(model.store.settings.alignments == [listened], "Listening lined them up")
     }
 
     @Test func theOpeningAlignsNothingWithoutItsLead() {
@@ -323,11 +332,64 @@ struct RoomsTests {
         #expect(model.rooms.delay(for: klipsch) == 0)
     }
 
-    @Test func aSpeakerSliderShowsItsOwnVolume() {
+    @Test func listeningToTheMusicAlignsSpeakersUntilAnotherLeads() throws {
         let model = PreviewData.model()
-        #expect(model.rooms.volume(for: klipsch) == 0.6)
-        model.rooms.setVolume(0.3, for: klipsch)
-        #expect(model.rooms.volume(for: klipsch) == 0.3)
+        #expect(model.rooms.needsCalibration)
+        model.rooms.follow(["klipsch": 0, "speakers": 0.12])
+        #expect(model.rooms.needsCalibration, "Not before they're heard in step")
+        model.rooms.keepInStep()
+        #expect(!model.rooms.needsCalibration)
+        #expect(model.rooms.delays == ["klipsch": 0, "speakers": 0.12])
+
+        let saved = try JSONDecoder().decode(KodamaSettings.self, from: JSONEncoder().encode(model.store.settings))
+        #expect(saved.alignments == model.store.settings.alignments)
+        model.store.settings.alignments[0].listenedLeadUID = "speakers"
+        #expect(model.rooms.needsCalibration)
+    }
+
+    @Test func howASpeakerSettlesIsRememberedUntilAnotherLeads() throws {
+        let model = PreviewData.model()
+        let curve = try #require(SettlingCurve([.init(time: 10, latency: 0.19), .init(time: 60, latency: 0.23)]))
+        model.rooms.keepInStep(settling: ["klipsch": curve])
+        let saved = try JSONDecoder().decode(KodamaSettings.self, from: JSONEncoder().encode(model.store.settings))
+        #expect(saved.alignments == model.store.settings.alignments)
+        model.rooms.recordCalibration(CalibrationOutcome(), leadUID: "klipsch")
+        model.rooms.keepInStep()
+        #expect(model.rooms.settlingCurves == ["klipsch": curve], "Aligning says nothing about how it settles")
+        model.store.settings.alignments[0].settlingLeadUID = "speakers"
+        #expect(model.rooms.settlingCurves.isEmpty)
+    }
+
+    @Test func aSettlingSpeakerPlaysLaterForNow() {
+        let model = PreviewData.model()
+        model.rooms.makeUp(for: ["klipsch": 0.04])
+        #expect(model.rooms.delay(for: klipsch) == 0.04)
+        model.rooms.follow(["speakers": 0.01])
+        #expect(abs(model.rooms.delay(for: klipsch)! - 0.03) < 1e-9)
+        model.rooms.keepInStep()
+        model.rooms.makeUp(for: [:])
+        #expect(model.rooms.delay(for: klipsch) == 0)
+        #expect(model.rooms.delay(for: speakers) == 0.01, "What it needed while settling isn't saved")
+    }
+
+    @Test func savingDelaysNeverChangesThem() {
+        let model = PreviewData.model()
+        model.store.settings.alignments[0].drifts = ["klipsch": -0.02]
+        let before = model.rooms.delays
+        model.rooms.keepInStep()
+        #expect(model.rooms.delays == before)
+    }
+
+    @Test func whatASettlingSpeakerNeededIsNotSaved() {
+        let model = PreviewData.model()
+        let saved = model.store.settings.alignments
+        model.rooms.follow(["klipsch": 0, "speakers": 0.12])
+        model.rooms.follow(["klipsch": 0.05, "speakers": 0])
+        #expect(abs(model.rooms.delay(for: speakers)! - 0.07) < 1e-9, "Nobody waits for the wait they share")
+        #expect(model.rooms.delay(for: klipsch) == 0)
+        #expect(model.store.settings.alignments == saved)
+        model.rooms.stopFollowing()
+        #expect(model.rooms.delay(for: speakers) == 0)
     }
 
     @Test func aStepMovesASpeakerSliderAndStopsAtTheTop() throws {
@@ -525,7 +587,7 @@ struct RoomsTests {
         let model = model(measuredWith: "speakers")
         var changes: [AudioChange] = []
         model.rooms.changed = { changes.append($0) }
-        model.rooms.addDrifts(["speakers": 0.001])
+        model.rooms.follow(["speakers": 0.001])
         let fresh = ["speakers": Measurement(latency: 0.27, spread: 0), "klipsch": Measurement(latency: 0.25, spread: 0)]
         model.rooms.recordCalibration(CalibrationOutcome(measurements: fresh), leadUID: "klipsch")
         #expect(model.rooms.alignment?.measurements == fresh)
@@ -561,12 +623,5 @@ struct RoomsTests {
         #expect(model.rooms.measurement(for: klipsch) == trio["klipsch"])
         model.rooms.toggle(airPods)
         #expect(model.rooms.measurement(for: klipsch) == pair["klipsch"])
-    }
-
-    @Test func everyDriftKeepInSyncHearsAddsUp() {
-        let model = PreviewData.model()
-        model.rooms.addDrifts(["klipsch": 0.001])
-        model.rooms.addDrifts(["klipsch": 0.002])
-        #expect(model.rooms.delay(for: klipsch) == 0.001 + 0.002)
     }
 }

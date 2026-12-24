@@ -18,7 +18,12 @@ struct AudioDevice: Identifiable, Hashable, Sendable {
     /// monitors have neither, so Kodama sets them itself.
     let hasOwnVolume: Bool
     let hasOwnMute: Bool
+    /// Whether it says it's headphones. Only wired ones can be told: a Bluetooth speaker often
+    /// says it's a headset.
+    let isWiredHeadphones: Bool
 
+    /// Whether it's known to play into your ears, where a microphone in the room can't hear it.
+    var isWorn: Bool { isWiredHeadphones || name.localizedStandardContains("AirPods") }
     var isOutput: Bool { outputChannels > 0 }
     var isWireless: Bool { transport == .bluetooth || transport == .airPlay }
     var isInput: Bool { inputChannels > 0 }
@@ -48,7 +53,7 @@ struct AudioDevice: Identifiable, Hashable, Sendable {
 
     init(
         id: AudioObjectID, uid: String, name: String, transport: Transport, outputChannels: Int, inputChannels: Int,
-        hasOwnVolume: Bool = true, hasOwnMute: Bool = true
+        hasOwnVolume: Bool = true, hasOwnMute: Bool = true, isWiredHeadphones: Bool = false
     ) {
         self.id = id
         self.uid = uid
@@ -58,6 +63,7 @@ struct AudioDevice: Identifiable, Hashable, Sendable {
         self.inputChannels = inputChannels
         self.hasOwnVolume = hasOwnVolume
         self.hasOwnMute = hasOwnMute
+        self.isWiredHeadphones = isWiredHeadphones
     }
 
     init?(id: AudioObjectID) {
@@ -89,7 +95,12 @@ struct AudioDevice: Identifiable, Hashable, Sendable {
         case kAudioDeviceTransportTypeHDMI, kAudioDeviceTransportTypeDisplayPort: .display
         default: .other
         }
+        isWiredHeadphones = transport != .bluetooth && id.outputTerminals.contains(where: Self.headphoneTerminals.contains)
     }
+
+    /// Headphones and headsets as Core Audio names them, and as USB does, whose names the Mac's
+    /// own outputs use too.
+    private static let headphoneTerminals: Set<UInt32> = [kAudioStreamTerminalTypeHeadphones, 0x0302, 0x0402]
 
     static func all() -> [AudioDevice] {
         allIDs().compactMap(AudioDevice.init(id:))

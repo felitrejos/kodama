@@ -1,82 +1,108 @@
 import CoreAudio
 import Foundation
 import KodamaCore
+import OSLog
 
-/// Listens to the music for a few seconds to see whether speakers playing together have drifted
-/// apart, and by how much. No chirps: it compares what the microphone hears with what Kodama
+/// Listens to the music to time the speakers playing together, one at a time while the others
+/// fade out for a moment. No chirps: it compares what the microphone hears with what Kodama
 /// played.
+///
+/// The Mac's own speakers sit next to its microphone and drown out one across the room, so
+/// there's no telling them apart while they all play.
 @MainActor
 struct SyncChecker {
-    static let listenSeconds = 3.0
-    /// The slowest arrival worth looking for after a frame leaves Kodama.
-    static let maximumLatency = 0.6
-    /// How far one speaker is moved to tell its arrival apart from the others.
-    static let shift = 0.005
-
-    enum Result: Equatable {
-        case inStep
-        /// Extra delay to add per speaker UID.
-        case corrected([String: Double])
-        /// Too quiet, too noisy, or too far off to trust; aligning again can sort it out.
-        case unclear
-    }
+    /// What each check heard, to read in Console. Speakers go by how they're connected, since
+    /// their names can hold yours.
+    static let log = Logger(subsystem: "com.felipetrejos.kodo", category: "sync")
+    private static let listenSeconds = 3.0
+    private static let fadeSteps = 10
+    private static let fadeStep: Duration = .milliseconds(30)
 
     let engine: UnisonEngine
     let microphone: AudioDevice
-    let outputs: [AudioDevice]
-    /// Plays the speakers' normal delays with this speaker moved `shift` later, or with no
-    /// speaker moved.
-    let moveSpeaker: (AudioDevice?) -> Void
+    /// How long the slowest speaker says it takes, in seconds.
+    let slowestLatency: Double
+    /// How much later each speaker plays, by UID, in seconds.
+    let delays: [String: Double]
+    /// Turns speakers down for a moment, by UID, on top of their own volume.
+    let fade: ([String: Float]) -> Void
+    /// Between which times a speaker should be heard, in seconds after Kodama played the
+    /// music and leaving out its delay, or nil if it could be anywhere.
+    let expected: (AudioDevice) -> ClosedRange<Double>?
 
-    func check() async throws -> Result {
-        let recorder = MicrophoneRecorder(device: microphone, maximumSeconds: Double(outputs.count + 1) * 5 + 5)
-        try recorder.start()
-        defer {
-            recorder.stop()
-            moveSpeaker(nil)
-        }
-        try await Task.sleep(for: .milliseconds(300))
-
-        let baseline = try await listen(with: recorder)
-        guard !baseline.isEmpty else {
-            return .unclear
-        }
-        var moved: [String: [Double]] = [:]
-        for output in outputs {
-            moveSpeaker(output)
-            // Let the crossfade to the moved delay finish before listening.
-            try await Task.sleep(for: .milliseconds(100))
-            moved[output.uid] = try await listen(with: recorder)
-        }
-        moveSpeaker(nil)
-
-        guard let arrivals = SyncCheck.arrivals(baseline: baseline, shifted: moved, shift: Self.shift) else {
-            return .unclear
-        }
-        let spread = (arrivals.values.max() ?? 0) - (arrivals.values.min() ?? 0)
-        if spread < SyncCheck.tolerance {
-            return .inStep
-        }
-        return SyncCheck.corrections(for: arrivals).map(Result.corrected) ?? .unclear
+    enum Failure: Error {
+        /// There was hardly any music to go by.
+        case tooQuiet
     }
 
-    /// The arrival times, in seconds after Kodama played it, of each copy of the music the
-    /// microphone heard. Empty when the music was too quiet to go by.
-    private func listen(with recorder: MicrophoneRecorder) async throws -> [Double] {
+    struct Arrival {
+        /// Seconds after Kodama played the music.
+        let time: Double
+        /// The middle of the listen.
+        let heardAt: ContinuousClock.Instant
+    }
+
+    /// When each of `outputs` is heard. Leaves out those the microphone can't make out.
+    func arrivals(of outputs: [AudioDevice]) async throws -> [String: Arrival] {
+        // What a speaker reports can be well off, so this looks a good deal further.
+        let latest = slowestLatency + 0.8
+        let turn = Double(Self.fadeSteps) * 0.03 + latest + MusicAligner.margin + Self.listenSeconds + latest
+        let recorder = MicrophoneRecorder(device: microphone, maximumSeconds: Double(outputs.count) * (turn + 3) + 5)
+        try recorder.start()
+        var levels = Dictionary(uniqueKeysWithValues: engine.outputs.map { ($0.uid, Float(1)) })
+        defer {
+            recorder.stop()
+            fade([:])
+        }
+
+        var arrivals: [String: Arrival] = [:]
+        for output in outputs {
+            try await fade(from: &levels, to: levels.keys.reduce(into: [:]) { $0[$1] = $1 == output.uid ? 1 : 0 })
+            // The speakers go on playing what they already had.
+            try await Task.sleep(for: .seconds(slowestLatency + 0.2))
+            let heardAt = ContinuousClock.now + .seconds(Self.listenSeconds / 2)
+            let arrival = try await listen(with: recorder, for: output, until: latest)
+            arrivals[output.uid] = arrival.map { Arrival(time: $0, heardAt: heardAt) }
+            Self.log.notice("Heard \(String(describing: output.transport), privacy: .public) after \(arrival.map { String(format: "%.1f ms", $0 * 1000) } ?? "nothing", privacy: .public)")
+        }
+        try await fade(from: &levels, to: levels.mapValues { _ in 1 })
+        return arrivals
+    }
+
+    private func window(for output: AudioDevice, until latest: Double) -> ClosedRange<Double> {
+        let delay = delays[output.uid, default: 0]
+        if let expected = expected(output) {
+            return (expected.lowerBound + delay)...(expected.upperBound + delay)
+        }
+        // Core Audio holds every speaker back to match the slowest one, so none is heard
+        // long before that.
+        return (slowestLatency / 2 + delay)...(latest + delay)
+    }
+
+    private func fade(from levels: inout [String: Float], to target: [String: Float]) async throws {
+        let start = levels
+        for step in 1...Self.fadeSteps {
+            let part = Float(step) / Float(Self.fadeSteps)
+            fade(start.merging(target) { $0 + ($1 - $0) * part })
+            try await Task.sleep(for: Self.fadeStep)
+        }
+        levels = target
+    }
+
+    private func listen(with recorder: MicrophoneRecorder, for output: AudioDevice, until latest: Double) async throws -> Double? {
         let start = AudioGetCurrentHostTime()
         try await Task.sleep(for: .seconds(Self.listenSeconds + 0.1))
         // Read the played music right away, while it's still in the history.
         guard let program = engine.program(from: start, seconds: Self.listenSeconds), loudness(of: program) > 0.003 else {
-            return []
+            throw Failure.tooQuiet
         }
-        let heard = try await recorder.samples(from: start, seconds: Self.listenSeconds + Self.maximumLatency)
-        let rate = recorder.sampleRate
-        let reference = MusicAligner.resample(program, from: engine.sampleRate, to: rate)
-        let lags = MusicAligner.arrivals(
-            of: reference, in: heard,
-            maximumLag: Int(Self.maximumLatency * rate),
-            separation: Int(SyncCheck.tolerance * rate))
-        return lags.map { Double($0) / rate }
+        let heard = try await recorder.samples(
+            from: start - AudioConvertNanosToHostTime(UInt64(MusicAligner.margin * 1e9)),
+            seconds: Self.listenSeconds + latest + 2 * MusicAligner.margin)
+        let (rate, engineRate, window) = (recorder.sampleRate, engine.sampleRate, window(for: output, until: latest))
+        return await Task.detached {
+            MusicAligner.arrival(of: MusicAligner.resample(program, from: engineRate, to: rate), in: heard, sampleRate: rate, within: window)
+        }.value
     }
 
     private func loudness(of samples: [Float]) -> Float {

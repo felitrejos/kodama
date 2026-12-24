@@ -1,3 +1,4 @@
+import CoreAudio
 import Foundation
 import KodamaCore
 
@@ -51,7 +52,7 @@ struct Calibrator {
         // Let the microphone settle and whatever was playing drain out of the delay buffers.
         try await Task.sleep(for: .milliseconds(600))
 
-        var latencies: [String: [Double]] = [:]
+        var latencies: [String: [(time: Double, value: Double)]] = [:]
         var step = 0
         for _ in 0..<runs {
             for output in engine.outputs {
@@ -66,7 +67,7 @@ struct Calibrator {
                 else {
                     continue
                 }
-                latencies[output.uid, default: []].append(Double(arrival.frame) / recorder.sampleRate)
+                latencies[output.uid, default: []].append((Double(AudioConvertHostTimeToNanos(sentAt)) / 1e9, Double(arrival.frame) / recorder.sampleRate))
 
                 // A short pause so this chirp's echoes die down before the next one.
                 try await Task.sleep(for: .milliseconds(150))
@@ -79,7 +80,9 @@ struct Calibrator {
                 outcome.unheard.append(output.uid)
                 continue
             }
-            guard let agreed = AlignmentPlan.consensus(runs, tolerance: Self.agreement, minimumAgreeing: minimumAgreeing) else {
+            let agreed = AlignmentPlan.consensus(runs.map(\.value), tolerance: Self.agreement, minimumAgreeing: minimumAgreeing)
+                ?? AlignmentPlan.latest(ofCreeping: runs, tolerance: Self.agreement, minimumAgreeing: minimumAgreeing)
+            guard let agreed else {
                 outcome.unsteady.append(output.uid)
                 continue
             }

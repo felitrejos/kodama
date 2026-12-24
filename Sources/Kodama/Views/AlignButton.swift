@@ -1,11 +1,12 @@
 import SwiftUI
 
 /// Align: timing each speaker with a chirp and the Mac's microphone, then keeping them in
-/// step by listening to the music now and then. Shown while two or more speakers play in sync.
+/// step by listening to the music now and then. Shown while two or more speakers play in sync,
+/// and says so once they've been timed; a click then times them again.
 struct AlignButton: View {
     static let id = "align"
     /// The corner of the clearing it takes up.
-    static let reservedSize = CGSize(width: 72, height: 36)
+    static let reservedSize = CGSize(width: 96, height: 36)
 
     let model: KodamaModel
     @Binding var highlight: String?
@@ -23,7 +24,18 @@ struct AlignButton: View {
                         .animation(.smooth, value: progress.fraction)
                     Text("Cancel")
                 } else {
-                    Text("Align")
+                    switch model.alignment.status {
+                    case .syncing:
+                        Text("Syncing…")
+                    case .unaligned:
+                        Text("Align")
+                    case .aligned:
+                        Text("Aligned")
+                    case .inStep:
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 10, weight: .bold))
+                        Text("In sync")
+                    }
                 }
             }
             .font(.system(size: 12, weight: .medium))
@@ -47,17 +59,24 @@ struct AlignButton: View {
         if let progress = model.alignment.calibration {
             return progress.output.isEmpty ? "Getting ready…" : "Listening to \(progress.output)…"
         }
-        if model.rooms.needsCalibration {
-            return "Plays a short chirp on each speaker to time them"
+        switch model.alignment.status {
+        case .syncing:
+            return "Listening to your music to line them up. Wireless speakers take a minute or two the first time"
+        case .unaligned where model.alignment.isOutOfEarshot:
+            return "Kodama couldn't hear every speaker over the music. Click to try with a short chirp from each"
+        case .unaligned:
+            return "Kodama lines them up by listening to your music. Click to do it now, with a short chirp from each"
+        case .aligned, .inStep:
+            break
         }
         let calibratedAt = model.rooms.alignment?.calibratedAt
         if let check = model.alignment.lastSyncCheck, check.speakers == model.rooms.playingSet, check.date > calibratedAt ?? .distantPast {
-            return "Kept in sync \(check.date.formatted(.relative(presentation: .named)))"
+            return "Kept in sync, checked \(check.date.formatted(.relative(presentation: .named)))"
         }
         guard let calibratedAt else {
-            return "Aligned"
+            return "Click to align again"
         }
-        return "Aligned \(calibratedAt.formatted(.relative(presentation: .named)))"
+        return "Aligned \(calibratedAt.formatted(.relative(presentation: .named))). Click to align again"
     }
 }
 

@@ -35,7 +35,7 @@ final class SpeakerSound: OpeningSound {
     init(model: KodamaModel, outputs: [AudioDevice]) {
         self.model = model
         self.outputs = outputs
-        audible = outputs.filter { ![.headphones, .buds].contains($0.spirit) }
+        audible = outputs.filter { !$0.isWorn }
         engine = audible.count > 1 ? makeEngine() : nil
     }
 
@@ -97,8 +97,7 @@ final class SpeakerSound: OpeningSound {
         return arrivals
     }
 
-    /// The engine goes first: on its way out it puts the speakers' sample rates back, which
-    /// would pull them from under the one that plays them next.
+    /// The engine goes first, so the speakers are free for the one that plays them next.
     func end() {
         lateKnocks.forEach { $0.cancel() }
         lateKnocks = []

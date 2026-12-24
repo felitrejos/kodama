@@ -65,6 +65,25 @@ struct DevicesTests {
         #expect(changes == [.mix, .engines])
     }
 
+    @Test func headphonesAreToldFromSpeakers() {
+        func output(_ name: String, _ transport: AudioDevice.Transport, isWiredHeadphones: Bool = false) -> AudioDevice {
+            AudioDevice(id: 9, uid: "output", name: name, transport: transport, outputChannels: 2, inputChannels: 0, isWiredHeadphones: isWiredHeadphones)
+        }
+        #expect(output("External Headphones", .builtIn, isWiredHeadphones: true).isWorn)
+        #expect(output("Sam's AirPods Pro", .bluetooth).isWorn)
+        #expect(!output("USB Speakers", .usb).isWorn)
+    }
+
+    @Test func aMutedOrWornSpeakerIsNotListenedTo() {
+        let model = PreviewData.model()
+        #expect(model.rooms.canAllBeHeard)
+        model.rooms.toggleMute(speakers)
+        #expect(!model.rooms.canAllBeHeard)
+        model.rooms.toggleMute(speakers)
+        model.rooms.toggle(PreviewData.airPods)
+        #expect(!model.rooms.canAllBeHeard)
+    }
+
     @Test func tickedSpeakersAreFollowedWithThePanelClosed() {
         let model = PreviewData.model(ticks: ["speakers", "klipsch"], kodamaOutputStatus: .installed)
         #expect(model.devices.followedOutputs.isSuperset(of: [speakers.id, klipsch.id]))

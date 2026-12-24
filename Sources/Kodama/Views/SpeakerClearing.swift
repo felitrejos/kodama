@@ -29,7 +29,7 @@ struct SpeakerClearing: View {
                     SpeakerSpirit(
                         model: model, output: output, unit: row.unit,
                         target: target(for: shape, foot: foot, unit: row.unit, others: outputs, row: row),
-                        knocks: knocks[output.uid, default: 0], knock: { knock(output) }, highlight: $highlight)
+                        knocks: knocks[output.uid, default: 0], lag: Double(index) * 0.23, knock: { knock(output) }, highlight: $highlight)
                         .position(x: foot.x, y: foot.y - shape.ground * shape.side * row.unit / 2)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
@@ -95,13 +95,15 @@ private struct SpeakerSpirit: View {
     let unit: CGFloat
     let target: CGPoint?
     let knocks: Int
+    /// How far behind the first spirit it dances until the speakers are aligned, in turns.
+    let lag: Double
     let knock: () -> Void
     @Binding var highlight: String?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        Sway(isMoving: isActive && !isWaiting && isMusicPlaying && !reduceMotion) {
+        Sway(isMoving: isActive && !isWaiting && isMusicPlaying && !reduceMotion, lag: [.aligned, .inStep].contains(model.alignment.status) ? 0 : lag) {
             LivingSpirit(shape: output.spirit, unit: unit, isAwake: isActive && !isWaiting, target: target, knocks: knocks)
         }
         .contentShape(.rect)
@@ -178,16 +180,17 @@ private struct SpeakerSpirit: View {
 }
 
 /// Rocks its content on its foot while music plays. The angle comes from the clock, so every
-/// spirit playing rocks in step with the others.
+/// spirit playing rocks in step with the others, or `lag` turns behind.
 private struct Sway<Content: View>: View {
     let isMoving: Bool
+    let lag: Double
     @ViewBuilder let content: Content
 
     private static var period: Double { 2.4 }
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1 / 60, paused: !isMoving)) { context in
-            let phase = context.date.timeIntervalSinceReferenceDate / Self.period * 2 * .pi
+            let phase = context.date.timeIntervalSinceReferenceDate / Self.period * 2 * .pi - lag * 2 * .pi
             content
                 .rotationEffect(.degrees(isMoving ? 2.6 * sin(phase) : 0), anchor: .bottom)
                 .animation(isMoving ? nil : .spring(duration: 0.6), value: isMoving)
