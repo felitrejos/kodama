@@ -79,13 +79,16 @@ enum KodamaOutput {
         try await runAsAdministrator(prompt: "Kodama wants to remove itself from your Sound output list.", "rm -rf \(quoted(installedURL.path)) && killall coreaudiod")
     }
 
+    /// Tells the fresh start that Core Audio just restarted.
+    static let soundRestartedArgument = "--sound-restarted"
+
     /// Core Audio's restart leaves every device and tap Kodama holds behind, so the cleanest
     /// way back is a fresh start.
     @MainActor
     static func relaunch() {
         let process = Process()
         process.executableURL = URL(filePath: "/bin/sh")
-        process.arguments = ["-c", "sleep 1; /usr/bin/open \(quoted(Bundle.main.bundlePath))"]
+        process.arguments = ["-c", "sleep 1; /usr/bin/open \(quoted(Bundle.main.bundlePath)) --args \(soundRestartedArgument)"]
         try? process.run()
         NSApplication.shared.terminate(nil)
     }

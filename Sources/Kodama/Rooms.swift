@@ -29,6 +29,11 @@ final class Rooms {
     /// Speakers that couldn't start playing together, and why. Their lead plays alone while
     /// those same connections are here, until you change the ticks.
     private var hold: Hold?
+    /// When the speakers connected now all were.
+    @ObservationIgnored private var connectedSince = ContinuousClock.now
+    /// Whether they brought a remembered setup back when they connected, until macOS switches
+    /// to one of them by itself, as it does once.
+    @ObservationIgnored private var broughtSetupBack = false
     private let store: SettingsStore
     private let devices: Devices
     private let problems: Problems
@@ -41,10 +46,16 @@ final class Rooms {
         volumeKeys = VolumeKeys(devices: devices)
     }
 
-    /// Picks up where Kodama left off, unless you picked another speaker while it was closed:
-    /// then that one plays alone.
-    func startUp() {
-        if let current = devices.defaultOutput, devices.listedOutputs.contains(current), !isTicked(current), !aTickIsAway {
+    /// Picks up where Kodama left off. In another setup than last time, the speakers that
+    /// play there come back; in the same one, a speaker you picked while Kodama was closed
+    /// plays alone.
+    /// - Parameter soundRestarted: Kodama just restarted Core Audio, so the Mac's output is
+    ///   where macOS went meanwhile rather than your pick.
+    func startUp(soundRestarted: Bool = false) {
+        if followSetup() {
+            return
+        }
+        if !soundRestarted, let current = devices.defaultOutput, devices.listedOutputs.contains(current), !isTicked(current), !aTickIsAway {
             store.settings.ticks = [current.uid]
         }
         if store.settings.ticks.isEmpty {
@@ -278,6 +289,73 @@ final class Rooms {
         followTicks()
     }
 
+    // MARK: - Setups
+
+    /// How long the same speakers have to stay connected to count as a setup rather than
+    /// others still on their way in or out.
+    private static let setupSettleTime: Duration = .seconds(10)
+    private static let maximumSetups = 40
+
+    private var connected: Set<String> {
+        Set(devices.outputs.map(\.uid))
+    }
+
+    /// Keeps who plays now, and how loud, for when the same speakers are connected again.
+    func rememberSetup() {
+        guard store.settings.remembersSetups, !store.settings.ticks.isEmpty, !connected.isEmpty else {
+            return
+        }
+        let volumes = activeOutputs.compactMap { output in devices.volume(of: output).map { (output.uid, $0) } }
+        let setup = Setup(connected: connected, ticks: store.settings.ticks, volumes: Dictionary(uniqueKeysWithValues: volumes))
+        guard setup != store.settings.setups.last else {
+            return
+        }
+        var setups = store.settings.setups.filter { $0.connected != setup.connected }
+        setups.append(setup)
+        store.settings.setups = setups.suffix(Self.maximumSetups)
+    }
+
+    /// Called before Kodama reads the speakers again: keeps the setup that may be ending.
+    func outputsWillChange(now: ContinuousClock.Instant = .now) {
+        if now - connectedSince >= Self.setupSettleTime {
+            rememberSetup()
+        }
+    }
+
+    /// If other speakers are connected than before, those that played with them last time
+    /// play again, as loud as they were. Returns whether they did.
+    @discardableResult
+    func followSetup() -> Bool {
+        guard connected != store.settings.lastConnected else {
+            return false
+        }
+        connectedSince = .now
+        store.settings.lastConnected = connected
+        broughtSetupBack = false
+        guard store.settings.remembersSetups, let setup = store.settings.setups.last(where: { $0.connected == connected }) else {
+            return false
+        }
+        problems.clear()
+        store.settings.ticks = setup.ticks
+        if countedTicks.count > 1 {
+            store.settings.lastTogether = setup.ticks
+        }
+        rememberNames()
+        endLapsedHold()
+        for output in activeOutputs {
+            if let volume = setup.volumes[output.uid], volume != devices.volume(of: output) {
+                devices.writeVolume(volume, to: output)
+            }
+        }
+        playWhereTicked()
+        if let output = devices.defaultOutput, setup.volumes[output.uid] != nil {
+            volumeKeys.moved(output) { [weak self] in self?.activeOutputs ?? [] }
+        }
+        devices.listenToLevels()
+        broughtSetupBack = true
+        return true
+    }
+
     private func setTicks(_ ticks: Set<String>) {
         if hold != nil {
             hold = nil
@@ -289,11 +367,13 @@ final class Rooms {
             store.settings.lastTogether = ticks
         }
         followTicks()
+        rememberSetup()
     }
 
     private func followTicks() {
         endLapsedHold()
         playWhereTicked()
+        devices.listenToLevels()
         changed(.engines)
         rememberBalance()
     }
@@ -320,11 +400,11 @@ final class Rooms {
         }
     }
 
-    /// Keeps the names of the ticked speakers that are here, of those you last played together
-    /// and of those apps are sent to, for when they're away.
+    /// Keeps the names of the ticked speakers that are here, in this setup and the others, of
+    /// those you last played together and of those apps are sent to, for when they're away.
     private func rememberNames() {
         let settings = store.settings
-        let kept = settings.ticks.union(settings.lastTogether).union(settings.appRoutes.values)
+        let kept = settings.setups.reduce(settings.ticks.union(settings.lastTogether).union(settings.appRoutes.values)) { $0.union($1.ticks) }
         var names = settings.speakerNames.filter { kept.contains($0.key) }
         for output in devices.outputs where kept.contains(output.uid) {
             names[output.uid] = output.name
@@ -452,13 +532,18 @@ final class Rooms {
     // MARK: - Kodama in the Sound list
 
     /// Follows a move of the Mac's output that Kodama didn't make. macOS moving on from a
-    /// speaker that left, or to a ticked one that came back, keeps the ticks and the Mac
-    /// playing where they say. Picking Kodama in the Sound menu brings back the speakers you
-    /// last played together, and picking any other speaker plays it alone. The speaker the
-    /// Mac moved to plays, so its problem is gone.
+    /// speaker that left keeps the ticks and the Mac playing where they say. So does macOS
+    /// moving to a speaker that just connected, if it's ticked or its setup came back without
+    /// it. Picking Kodama in the Sound menu brings back the speakers you last played together,
+    /// and picking any other speaker plays it alone. The speaker the Mac moved to plays, so
+    /// its problem is gone.
     func defaultOutputMoved(_ move: OutputMove) {
         problems.clear(about: .speaker(uid: move.to.uid))
-        if move.departed || (move.arrived && isTicked(move.to)) {
+        let isMacOSsPick = move.departed || (move.arrived && (broughtSetupBack || isTicked(move.to)))
+        if move.arrived {
+            broughtSetupBack = false
+        }
+        if isMacOSsPick {
             playWhereTicked()
         } else if move.to == devices.kodamaOutput {
             if playsTogether {

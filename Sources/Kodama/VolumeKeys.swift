@@ -9,6 +9,7 @@ final class VolumeKeys {
     private var balance = VolumeBalance()
     /// The Mac output's last known volume and mute, to tell the volume keys apart from
     /// Kodama's own changes.
+    private var followedOutput: AudioObjectID?
     private var followedVolume: Float?
     private var followedMute: Bool?
     /// Takes the Mac output's settled level as the new balance once Kodama's writes stop echoing.
@@ -24,6 +25,7 @@ final class VolumeKeys {
         guard let defaultOutputID = devices.defaultOutputID else {
             return
         }
+        followedOutput = defaultOutputID
         followedVolume = devices.hardwareVolumes[defaultOutputID]
         followedMute = devices.hardwareMutes[defaultOutputID]
         guard let level = followedVolume else {
@@ -39,14 +41,17 @@ final class VolumeKeys {
             return
         }
         let (volume, muted) = devices.readLevel(of: output)
+        // Another output's level says nothing about the keys.
+        let isSameOutput = output.id == followedOutput
         defer {
+            followedOutput = output.id
             followedVolume = volume
             followedMute = muted
         }
         // The menu bar icon and the output's slider show these, and with the menu closed
         // following the output's level is what keeps them current.
         devices.note(volume: volume, muted: muted, of: output.id)
-        guard let together, let volume, let previous = followedVolume else {
+        guard isSameOutput, let together, let volume, let previous = followedVolume else {
             return
         }
         let others = together.filter { $0.id != output.id }

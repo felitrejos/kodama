@@ -38,8 +38,8 @@ final class Devices {
     /// Kodama's own entry in the Sound output list, while its driver is installed.
     private(set) var kodamaOutput: AudioDevice?
     /// Each output's own volume and mute, where it has them, so the sliders follow the volume
-    /// keys and Control Center. Kept current by listeners: always for the Mac's output, and
-    /// for every output while the menu shows them.
+    /// keys and Control Center. Kept current by listeners: always for the Mac's output and
+    /// the ticked speakers, and for every output while the menu shows them.
     private(set) var hardwareVolumes: [AudioObjectID: Float] = [:]
     private(set) var hardwareMutes: [AudioObjectID: Bool] = [:]
 
@@ -61,7 +61,7 @@ final class Devices {
         [kAudioHardwareServiceDeviceProperty_VirtualMainVolume, kAudioDevicePropertyMute].map {
             AudioObjectID.address($0, scope: kAudioObjectPropertyScopeOutput)
         })
-    /// Whether to follow every output's level, not only the Mac output's.
+    /// Whether to follow every output's level, ticked or not.
     @ObservationIgnored private var watchesEveryLevel = false
     /// A speaker's level to read again once it stops echoing Kodama's last change.
     @ObservationIgnored private var settledReads: [AudioObjectID: Task<Void, Never>] = [:]
@@ -220,20 +220,24 @@ final class Devices {
     }
 
     /// Follows every output's level while `watchesAll` is true, as while the menu shows
-    /// them, and only the Mac output's otherwise.
+    /// them.
     func setWatchesEveryLevel(_ watchesAll: Bool) {
         watchesEveryLevel = watchesAll
         listenToLevels()
     }
 
     /// Moves the level listeners to the outputs Kodama follows now: the Mac output, which the
-    /// volume keys move, and every other output while ``setWatchesEveryLevel(_:)`` asks.
-    private func listenToLevels() {
-        var watched = Set([defaultOutputID].compactMap(\.self))
-        if watchesEveryLevel {
-            watched.formUnion(everyOutput.map(\.id))
+    /// volume keys move, the ticked speakers, whose volumes their setup remembers, and every
+    /// other output while ``setWatchesEveryLevel(_:)`` asks.
+    func listenToLevels() {
+        if !isPreview {
+            levelListeners.listen(to: followedOutputs)
         }
-        levelListeners.listen(to: watched)
+    }
+
+    var followedOutputs: Set<AudioObjectID> {
+        let followed = watchesEveryLevel ? everyOutput : outputs.filter { store.settings.ticks.contains($0.uid) }
+        return Set(followed.map(\.id) + [defaultOutputID].compactMap(\.self))
     }
 
     /// The outputs listed, plus Kodama's own.

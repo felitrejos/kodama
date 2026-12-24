@@ -64,4 +64,10 @@ struct DevicesTests {
         #expect(model.devices.kodamaGains.isEmpty)
         #expect(changes == [.mix, .engines])
     }
+
+    @Test func tickedSpeakersAreFollowedWithThePanelClosed() {
+        let model = PreviewData.model(ticks: ["speakers", "klipsch"], kodamaOutputStatus: .installed)
+        #expect(model.devices.followedOutputs.isSuperset(of: [speakers.id, klipsch.id]))
+        #expect(!model.devices.followedOutputs.contains(PreviewData.airPods.id))
+    }
 }

@@ -27,7 +27,7 @@ final class KodamaModel {
         rooms = Rooms(store: store, devices: devices, problems: problems)
         mixer = Mixer(store: store, devices: devices, apps: apps)
         engines = Engines(devices: devices, rooms: rooms, mixer: mixer, problems: problems)
-        alignment = Alignment(rooms: rooms, mixer: mixer, engines: engines, problems: problems)
+        alignment = Alignment(store: store, rooms: rooms, mixer: mixer, engines: engines, problems: problems)
         soundMenu = SoundMenuDriver(store: store, rooms: rooms, problems: problems, status: kodamaOutputStatus)
     }
 
@@ -35,7 +35,7 @@ final class KodamaModel {
     convenience init() {
         let store = SettingsStore(defaults: .standard)
         self.init(store: store, devices: Devices(store: store), apps: [], kodamaOutputStatus: KodamaOutput.status)
-        startUp()
+        startUp(soundRestarted: CommandLine.arguments.contains(KodamaOutput.soundRestartedArgument))
     }
 
     /// Fixed sample data for designing the menu without touching any audio.
@@ -52,8 +52,8 @@ final class KodamaModel {
         self.init(store: store, devices: devices, apps: apps, kodamaOutputStatus: kodamaOutputStatus)
     }
 
-    private func startUp() {
-        rooms.startUp()
+    private func startUp(soundRestarted: Bool) {
+        rooms.startUp(soundRestarted: soundRestarted)
         let handle: (AudioChange) -> Void = { [weak self] in self?.handle($0) }
         devices.changed = handle
         rooms.changed = handle
@@ -69,6 +69,9 @@ final class KodamaModel {
         mixer.refresh()
         _ = NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
+                if self?.soundMenu.isInstalling == false {
+                    self?.rooms.rememberSetup()
+                }
                 self?.rooms.leaveKodamaOutput()
                 self?.store.saveNow()
             }
@@ -117,12 +120,19 @@ final class KodamaModel {
     /// the speakers playing together pick it up again with its saved volume and delay.
     private func devicesChanged() {
         let wasPlaying = rooms.outputsInSync == nil ? [] : rooms.playingSet
+        if !soundMenu.isInstalling {
+            rooms.outputsWillChange()
+        }
         let (arrivals, move) = devices.refresh()
         if arrivals != nil {
             engines.recordDepartures(from: wasPlaying)
         }
-        // Restarting Core Audio for the driver moves the Mac's output by itself.
+        // Restarting Core Audio for the driver moves the Mac's output by itself, and brings
+        // the speakers back one by one.
         if !soundMenu.isInstalling {
+            if arrivals != nil {
+                rooms.followSetup()
+            }
             if let move {
                 rooms.defaultOutputMoved(move)
             }

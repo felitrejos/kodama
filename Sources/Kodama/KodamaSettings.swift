@@ -9,9 +9,21 @@ struct KodamaSettings: Codable, Equatable {
     var ticks: Set<String> = []
     /// The last speakers you played together, which picking Kodama in the Sound menu brings back.
     var lastTogether: Set<String> = []
-    /// The names of the speakers in `ticks` and `lastTogether`, for listing those that aren't
-    /// connected.
+    /// The names of the speakers in `ticks`, `lastTogether`, `setups` and `appRoutes`, for
+    /// listing those that aren't connected.
     var speakerNames: [String: String] = [:]
+    /// Who plays in each setup Kodama has seen, the one used last at the end.
+    var setups: [Setup] = []
+    /// The speakers connected when Kodama last looked, to tell a launch somewhere else.
+    var lastConnected: Set<String> = []
+    /// Whether speakers and volumes come back with each setup.
+    var remembersSetups = true
+    /// Whether Kodama listens to the music now and then to keep speakers in step.
+    var listensForSync = true
+    /// Whether the rope on the menu bar icon is red.
+    var showsRope = false
+    /// Whether the opening has played.
+    var hasSeenOpening = false
     /// Alignment results, one for each set of speakers you aligned.
     var alignments: [SpeakerSet] = []
     /// Speakers you hid from the menu.
@@ -38,6 +50,7 @@ struct KodamaSettings: Codable, Equatable {
 
     private enum CodingKeys: String, CodingKey {
         case ticks, lastTogether, speakerNames, alignments, hiddenOutputs
+        case setups, lastConnected, remembersSetups, listensForSync, showsRope, hasSeenOpening
         case appVolumes, mutedApps, appRoutes, hiddenApps, skippedDriverVersion
         /// Named when Kodama was Kodo.
         case kodamaVolumes = "kodoVolumes", kodamaMutes = "kodoMutes"
@@ -74,6 +87,12 @@ struct KodamaSettings: Codable, Equatable {
             set.speakers = try legacy.decodeIfPresent(Set<String>.self, forKey: .selectedOutputs) ?? []
             alignments = Self.carriedOver([set])
         }
+        setups = try container.decodeIfPresent([Setup].self, forKey: .setups) ?? []
+        lastConnected = try container.decodeIfPresent(Set<String>.self, forKey: .lastConnected) ?? []
+        remembersSetups = try container.decodeIfPresent(Bool.self, forKey: .remembersSetups) ?? true
+        listensForSync = try container.decodeIfPresent(Bool.self, forKey: .listensForSync) ?? true
+        showsRope = try container.decodeIfPresent(Bool.self, forKey: .showsRope) ?? false
+        hasSeenOpening = try container.decodeIfPresent(Bool.self, forKey: .hasSeenOpening) ?? false
         hiddenOutputs = try container.decodeIfPresent(Set<String>.self, forKey: .hiddenOutputs) ?? []
         appVolumes = try container.decodeIfPresent([String: Float].self, forKey: .appVolumes) ?? [:]
         mutedApps = try container.decodeIfPresent(Set<String>.self, forKey: .mutedApps) ?? []
@@ -113,6 +132,12 @@ struct KodamaSettings: Codable, Equatable {
         try container.encode(lastTogether, forKey: .lastTogether)
         try container.encode(speakerNames, forKey: .speakerNames)
         try container.encode(alignments, forKey: .alignments)
+        try container.encode(setups, forKey: .setups)
+        try container.encode(lastConnected, forKey: .lastConnected)
+        try container.encode(remembersSetups, forKey: .remembersSetups)
+        try container.encode(listensForSync, forKey: .listensForSync)
+        try container.encode(showsRope, forKey: .showsRope)
+        try container.encode(hasSeenOpening, forKey: .hasSeenOpening)
         try container.encode(hiddenOutputs, forKey: .hiddenOutputs)
         try container.encode(appVolumes, forKey: .appVolumes)
         try container.encode(mutedApps, forKey: .mutedApps)

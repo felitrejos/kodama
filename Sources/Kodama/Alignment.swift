@@ -20,12 +20,14 @@ final class Alignment {
     @ObservationIgnored private var syncCheckTask: Task<Void, Never>?
     /// How often the sync check listens while music plays.
     private static let syncCheckInterval: Duration = .seconds(10 * 60)
+    private let store: SettingsStore
     private let rooms: Rooms
     private let mixer: Mixer
     private let engines: Engines
     private let problems: Problems
 
-    init(rooms: Rooms, mixer: Mixer, engines: Engines, problems: Problems) {
+    init(store: SettingsStore, rooms: Rooms, mixer: Mixer, engines: Engines, problems: Problems) {
+        self.store = store
         self.rooms = rooms
         self.mixer = mixer
         self.engines = engines
@@ -62,7 +64,7 @@ final class Alignment {
 
     /// Whether a check can run now: aligned speakers playing together, with music to listen to.
     private var canCheckSync: Bool {
-        canCalibrate && !rooms.needsCalibration
+        store.settings.listensForSync && canCalibrate && !rooms.needsCalibration
             && !isCalibrating && mixer.apps.contains(where: \.isPlaying)
             && AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
     }

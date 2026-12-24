@@ -49,6 +49,8 @@ final class SoundMenuDriver {
             return
         }
         problems.clear()
+        // Core Audio restarts for this, and its speakers come back one by one.
+        rooms.rememberSetup()
         isInstalling = true
         Task {
             defer {
