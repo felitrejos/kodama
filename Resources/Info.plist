@@ -3,13 +3,13 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleDisplayName</key>
-	<string>Kodo</string>
+	<string>Kodama</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
 	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
 	<key>CFBundleName</key>
-	<string>Kodo</string>
+	<string>Kodama</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -17,12 +17,22 @@
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>LSMinimumSystemVersion</key>
-	<string>26.0</string>
+	<string>27.0</string>
 	<key>LSUIElement</key>
 	<true/>
 	<key>NSAudioCaptureUsageDescription</key>
-	<string>Kodo captures what your Mac plays so it can replay it through all your speakers in sync.</string>
+	<string>Kodama captures what your Mac plays so it can replay it through all your speakers in sync.</string>
+	<key>SUAllowsAutomaticUpdates</key>
+	<false/>
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
+	<key>SUFeedURL</key>
+	<string>https://github.com/felitrejos/kodama/releases/download/updates/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>TLWOw6nQCgpdoaTUvKjdS7HIsh5KvUZHW3+4H+wsA+s=</string>
+	<key>SUVerifyUpdateBeforeExtraction</key>
+	<true/>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Kodo listens for a short chirp from each speaker to line them up. After that, while they play, it listens to the music for a few seconds every 10 minutes to keep them in step.</string>
+	<string>Kodama listens for a short chirp from each speaker to line them up. After that, while they play, it listens to the music for a few seconds every 10 minutes to keep them in step.</string>
 </dict>
 </plist>

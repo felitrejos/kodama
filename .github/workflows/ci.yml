@@ -1,19 +1,27 @@
 name: CI
 
 on:
-  push:
-    branches: [dev]
   pull_request:
   workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:
     # Warnings are errors, so CI builds with the same Xcode as local builds.
     runs-on: xcode-27
+    timeout-minutes: 30
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Show toolchain
         run: xcodebuild -version
       - name: Install XcodeGen
@@ -21,6 +29,8 @@ jobs:
       - name: Test
         run: |
           xcodegen generate
-          xcodebuild -project Kodo.xcodeproj -scheme Kodo -derivedDataPath build/xcode -destination platform=macOS test
+          xcodebuild -project Kodama.xcodeproj -scheme Kodama -derivedDataPath build/xcode -destination platform=macOS test
+      # A release builds it again to sign it.
       - name: Build the app bundle
+        if: github.event_name == 'pull_request'
         run: scripts/build-app.sh

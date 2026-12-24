@@ -1,0 +1,9 @@
+files = [defines["app"]]
+symlinks = {"Applications": "/Applications"}
+background = "Resources/dmg/background.png"
+format = "ULMO"
+filesystem = "APFS"
+window_rect = ((240, 160), (600, 372))
+icon_size = 128
+text_size = 13
+icon_locations = {"Kodama.app": (150, 152), "Applications": (450, 152)}

@@ -1,44 +1,52 @@
 name: Release
 
-# Every push to main publishes the version in project.yml as a GitHub release, unless that
-# version is already released. To release, bump the version on dev and merge.
+# Pushing a tag such as v1.0.0 publishes that version. It has to be the one in project.yml.
 on:
   push:
-    branches: [main]
-  workflow_dispatch:
+    tags: ["v*"]
 
 permissions:
   contents: read
 
+concurrency: release
+
 jobs:
+  tag:
+    name: Check the tag matches the app's version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version=$(awk '/MARKETING_VERSION:/ { gsub(/"/, "", $2); print $2; exit }' project.yml)
+          [ "$TAG" = "v$version" ] || { echo "tag $TAG doesn't match project.yml's version $version" >&2; exit 1; }
+
   checks:
+    needs: tag
     uses: ./.github/workflows/ci.yml
 
   release:
     needs: checks
     runs-on: xcode-27
+    timeout-minutes: 30
+    environment: release
     permissions:
       contents: write
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
       GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
     steps:
-      - uses: actions/checkout@v5
-      - name: Check whether this version is new
-        run: |
-          version=$(awk '/MARKETING_VERSION:/ { gsub(/"/, "", $2); print $2; exit }' project.yml)
-          echo "VERSION=$version" >> "$GITHUB_ENV"
-          if gh release view "v$version" > /dev/null 2>&1; then
-            echo "v$version is already released; nothing to do."
-            echo "NEW=false" >> "$GITHUB_ENV"
-          else
-            echo "NEW=true" >> "$GITHUB_ENV"
-          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Install XcodeGen
-        if: env.NEW == 'true'
         run: scripts/ci-xcodegen.sh "$RUNNER_TEMP"
       - name: Import the signing identity
-        if: env.NEW == 'true'
         env:
           P12: ${{ secrets.KODO_SIGNING_P12 }}
           P12_PASSWORD: ${{ secrets.KODO_SIGNING_P12_PASSWORD }}
@@ -54,8 +62,10 @@ jobs:
           on_stdin "import \"$RUNNER_TEMP/signing.p12\" -k \"$keychain\" -f pkcs12 -P \"$password\" -T /usr/bin/codesign"
           on_stdin "set-key-partition-list -S apple-tool:,apple: -s -k \"$password\" \"$keychain\"" >/dev/null
           security find-identity -p codesigning "$keychain" | grep -q '"Kodo Code Signing"'
+      - run: brew install uv
       - name: Build, sign and package the disk image
-        if: env.NEW == 'true'
+        env:
+          KODAMA_UPDATE_KEY: ${{ secrets.KODAMA_UPDATE_KEY }}
         run: scripts/release.sh "$RUNNER_TEMP/signing.keychain-db"
       - name: Remove the signing identity
         if: always()
@@ -63,10 +73,17 @@ jobs:
           rm -f "$RUNNER_TEMP/signing.p12"
           [ ! -e "$RUNNER_TEMP/signing.keychain-db" ] || security delete-keychain "$RUNNER_TEMP/signing.keychain-db"
       - name: Publish the release
-        if: env.NEW == 'true'
         run: |
-          gh release create "v$VERSION" "build/Kodo-$VERSION.dmg" \
-            --target "$GITHUB_SHA" \
-            --title "Kodo $VERSION" \
-            --notes-file .github/release-notes.md \
-            --generate-notes
+          version=${TAG#v}
+          cat "build/release/Kodama-$version.md" .github/release-notes.md > "$RUNNER_TEMP/notes.md"
+          gh release view "$TAG" > /dev/null 2>&1 ||
+            gh release create "$TAG" --verify-tag --title "Kodama $version" --notes-file "$RUNNER_TEMP/notes.md"
+          gh release upload "$TAG" "build/release/Kodama-$version.dmg" build/release/appcast.xml --clobber
+      # Installed copies read the feed from this one release, whatever the newest version is.
+      - name: Offer the update to installed copies
+        run: |
+          newest=$(git ls-remote --tags --refs --sort=-v:refname origin 'v*' | head -n 1)
+          [ "${newest##*/}" = "$TAG" ] || exit 0
+          gh release view updates > /dev/null 2>&1 ||
+            gh release create updates --prerelease --latest=false --title "Update feed" --notes "The feed Kodama checks for updates."
+          gh release upload updates build/release/appcast.xml --clobber
