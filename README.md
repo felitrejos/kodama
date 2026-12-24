@@ -114,7 +114,8 @@ Kodama makes them one voice. It used to be called Kodo.
 
 ## Contributing
 
-Bug reports and pull requests against `dev` are welcome.
+Bug reports and pull requests against `dev` are welcome. What's planned is in the
+[roadmap](ROADMAP.md).
 
 ## License
 
