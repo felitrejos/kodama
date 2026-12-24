@@ -130,7 +130,7 @@ struct UpdateView: View {
                 .keyboardShortcut(.cancelAction)
         case .found(let new, _, let reply):
             Button("What\u{2019}s new \u{2197}") {
-                openURL(URL(string: "https://github.com/felitrejos/kodo/releases/tag/v\(new)")!)
+                openURL(URL(string: "https://github.com/felitrejos/kodama/releases/tag/v\(new)")!)
             }
             Spacer()
             Button("Later") { reply(false) }

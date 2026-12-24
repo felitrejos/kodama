@@ -43,7 +43,7 @@ uvx --quiet --from dmgbuild==2.0.0 --with ds_store==1.3.4 --with mac_alias==2.2.
 
 printf %s "$update_key" | build/xcode/SourcePackages/artifacts/sparkle/Sparkle/bin/generate_appcast \
     --ed-key-file - --embed-release-notes --maximum-deltas 0 \
-    --download-url-prefix "https://github.com/felitrejos/kodo/releases/download/v$version/" "$out"
+    --download-url-prefix "https://github.com/felitrejos/kodama/releases/download/v$version/" "$out"
 grep -q sparkle:edSignature "$out/appcast.xml" || { echo "The update isn't signed" >&2; exit 1; }
 
 echo "Built $dmg"

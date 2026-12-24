@@ -10,11 +10,11 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/felitrejos/kodo/releases/latest"><b>Download for macOS</b></a>
+  <a href="https://github.com/felitrejos/kodama/releases/latest"><b>Download for macOS</b></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/felitrejos/kodo/actions/workflows/ci.yml"><img src="https://github.com/felitrejos/kodo/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/felitrejos/kodama/actions/workflows/ci.yml"><img src="https://github.com/felitrejos/kodama/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <img src="https://img.shields.io/badge/macOS-27%2B-black" alt="macOS 27+">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
 </p>
@@ -59,7 +59,7 @@ spirit in a clearing: awake if it's playing, asleep if it isn't.
 ## Install
 
 1. Download `Kodama-<version>.dmg` from the
-   [latest release](https://github.com/felitrejos/kodo/releases/latest) and
+   [latest release](https://github.com/felitrejos/kodama/releases/latest) and
    drag Kodama into Applications.
 2. Open Kodama. The first time, macOS stops it: go to
    **System Settings → Privacy & Security** and click **Open Anyway**.
