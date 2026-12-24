@@ -18,7 +18,8 @@ Kodo is now Kodama, with a new icon, a new panel and a welcome you play yourself
   it the next time. It listens again when one cuts out, and brings them back in step. The
   panel says In sync once they are.
 - Settings has its own window: open at login, the menu bar icon, which speakers and apps are
-  shown, and whether Kodama listens to keep speakers in sync.
+  shown, and whether Kodama listens to keep speakers in sync. Poke the spirits there, or
+  pick one up and drop it.
 - App volumes moved behind Apps in the panel. The apps you hid are at the end of the list,
   ready to show again.
 - Kodama tells you when there's a new version and installs it.

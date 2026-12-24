@@ -10,12 +10,15 @@ struct LivingSpirit: View {
     var showsBack = false
     /// It hops each time this goes up.
     var knocks = 0
+    /// How far it has turned around itself, in radians.
+    var spin = 0.0
+    var hasShadow = true
 
     @State private var blinks = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        Spirit(shape: shape, unit: unit, pose: pose)
+        Spirit(shape: shape, unit: unit, pose: pose, height: hasShadow ? 0 : 100)
             .animation(.spring(duration: 0.45, bounce: 0.2), value: isAwake)
             .animation(.spring(duration: 0.35, bounce: 0.1), value: target)
             .animation(.spring(duration: 0.7, bounce: 0.15), value: showsBack)
@@ -59,6 +62,7 @@ struct LivingSpirit: View {
         if showsBack {
             pose.turn = .pi
         }
+        pose.turn += spin
         return pose
     }
 

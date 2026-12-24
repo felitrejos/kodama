@@ -55,6 +55,41 @@ struct Snapshots {
         }
     }
 
+    @Test func playing() async throws {
+        let play = Playground()
+        let window = GlassWindow(size: CGSize(width: 356, height: 168), content: SpeakerGathering(model: PreviewData.model(), play: play).environment(\.appearsActive, true))
+        window.makeKeyAndOrderFront(nil)
+        defer { window.close() }
+        try await Task.sleep(for: .milliseconds(600))
+        func film(_ name: String, frames: Int, every milliseconds: Int) async throws {
+            for frame in 0..<frames {
+                try draw(window, as: "\(name)-\(frame)")
+                try await Task.sleep(for: .milliseconds(milliseconds))
+            }
+        }
+        let id = PreviewData.klipsch.uid
+        for trick in Puppet.Trick.allCases {
+            play.poke(id, room: 2)
+            try await film("playing-\(trick)", frames: 8, every: 45)
+            try await Task.sleep(for: .milliseconds(900))
+        }
+        play.pickUp(id, at: CGPoint(x: 0.3, y: 2.6))
+        for step in 1...24 {
+            let part = Double(step) / 24
+            play.carry(to: CGPoint(x: 0.3 + 8 * part, y: 2.6 + 3 * sin(part * .pi / 1.6)), room: 3)
+            try await Task.sleep(for: .milliseconds(16))
+            if step.isMultiple(of: 3) {
+                try draw(window, as: "playing-drag-\(step / 3 - 1)")
+            }
+        }
+        play.letGo(falls: true)
+        try await film("playing-drop", frames: 24, every: 60)
+        for _ in 0..<50 where play.isMoving {
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        #expect(!play.isMoving, "\(play[id])")
+    }
+
     @Test func update() async throws {
         let steps: [(String, UpdateStep)] = [
             ("found", .found(version: "1.1.0", notes: ["Every speaker is a wooden spirit in a clearing at the top of the panel.", "Kodama remembers each setup, and how loud it was.", "App volumes moved behind Apps in the panel."]) { _ in }),

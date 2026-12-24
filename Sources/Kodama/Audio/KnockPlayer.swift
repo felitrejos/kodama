@@ -15,19 +15,23 @@ extension SpiritShape {
     }
 }
 
-/// Knocks on a spirit, heard from the speaker it stands for.
-@MainActor
-final class KnockPlayer {
+/// Knocks on a spirit, heard from the speaker it stands for. Starting a sound takes long
+/// enough to hold up a frame, so it happens off the main thread.
+actor KnockPlayer {
     private static let sampleRate = 48_000.0
     private var players: [AVAudioPlayer] = []
 
     /// - Parameter gain: Kodama's own volume for the speaker, if it has one.
-    func play(_ shape: SpiritShape, on output: AudioDevice, gain: Float?) {
+    nonisolated func play(_ shape: SpiritShape, on output: AudioDevice, gain: Float?) {
+        Task { await start(pitch: shape.pitch, on: output.uid, gain: gain) }
+    }
+
+    private func start(pitch: Double, on uid: String, gain: Float?) {
         players.removeAll { !$0.isPlaying }
-        guard let player = try? AVAudioPlayer(data: Self.wave(Knock.samples(pitch: shape.pitch, sampleRate: Self.sampleRate))) else {
+        guard let player = try? AVAudioPlayer(data: Self.wave(Knock.samples(pitch: pitch, sampleRate: Self.sampleRate))) else {
             return
         }
-        player.currentDevice = output.uid
+        player.currentDevice = uid
         player.volume = gain ?? 1
         player.play()
         players.append(player)
