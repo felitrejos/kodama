@@ -10,6 +10,8 @@ on:
 permissions:
   contents: read
 
+concurrency: release
+
 jobs:
   checks:
     uses: ./.github/workflows/ci.yml
@@ -54,8 +56,12 @@ jobs:
           on_stdin "import \"$RUNNER_TEMP/signing.p12\" -k \"$keychain\" -f pkcs12 -P \"$password\" -T /usr/bin/codesign"
           on_stdin "set-key-partition-list -S apple-tool:,apple: -s -k \"$password\" \"$keychain\"" >/dev/null
           security find-identity -p codesigning "$keychain" | grep -q '"Kodo Code Signing"'
+      - if: env.NEW == 'true'
+        run: brew install uv
       - name: Build, sign and package the disk image
         if: env.NEW == 'true'
+        env:
+          KODAMA_UPDATE_KEY: ${{ secrets.KODAMA_UPDATE_KEY }}
         run: scripts/release.sh "$RUNNER_TEMP/signing.keychain-db"
       - name: Remove the signing identity
         if: always()
@@ -65,8 +71,21 @@ jobs:
       - name: Publish the release
         if: env.NEW == 'true'
         run: |
-          gh release create "v$VERSION" "build/Kodama-$VERSION.dmg" \
+          cat "build/release/Kodama-$VERSION.md" .github/release-notes.md > "$RUNNER_TEMP/notes.md"
+          gh release create "v$VERSION" "build/release/Kodama-$VERSION.dmg" build/release/appcast.xml \
             --target "$GITHUB_SHA" \
             --title "Kodama $VERSION" \
-            --notes-file .github/release-notes.md \
-            --generate-notes
+            --notes-file "$RUNNER_TEMP/notes.md"
+      # Installed copies read the feed from this one release, whatever the newest version is.
+      # Runs for a version that's already out too, in case it failed the last time, but never
+      # takes the feed back to an older one.
+      - name: Offer the update to installed copies
+        run: |
+          if [ "$(gh release view --json tagName --jq .tagName)" != "v$VERSION" ]; then
+            echo "A newer version is out; leaving the feed alone."
+            exit 0
+          fi
+          gh release download "v$VERSION" --pattern appcast.xml --dir "$RUNNER_TEMP"
+          gh release view updates > /dev/null 2>&1 ||
+            gh release create updates --prerelease --title "Update feed" --notes "The feed Kodama checks for updates."
+          gh release upload updates "$RUNNER_TEMP/appcast.xml" --clobber

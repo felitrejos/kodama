@@ -1,0 +1,22 @@
+# Changelog
+
+What changed in each version of Kodama.
+
+## 1.0.0, unreleased
+
+Kodo is now Kodama, with a new icon, a new panel and a welcome you play yourself.
+
+- Every speaker is a wooden spirit in a clearing at the top of the panel. Click one to wake
+  it or send it to sleep.
+- Kodama remembers each setup. Connect the speakers on your desk or in your living room, and
+  the ones that played there last come back at the volume they had.
+- The first time it opens, you knock, your speakers answer one after another, and Kodama
+  lines them up. With only the Mac's own speakers, one knock is all it takes. Play it again from Settings.
+- Settings has its own window: open at login, the menu bar icon, which speakers and apps are
+  shown, and whether Kodama listens to keep speakers in sync.
+- App volumes moved behind Apps in the panel.
+- Kodama tells you when there's a new version and installs it.
+- Kodama needs macOS 27. On macOS 26, stay on Kodo 0.5.0.
+
+Coming from Kodo, your settings stay. Quit Kodo and move it to the Trash before you open
+Kodama.
