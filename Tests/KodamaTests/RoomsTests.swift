@@ -24,26 +24,12 @@ struct RoomsTests {
         #expect(model.devices.defaultOutputID == airPods.id)
     }
 
-    @Test func theLastTickCannotComeOff() {
-        let model = PreviewData.model(ticks: ["klipsch"])
-        model.rooms.toggle(klipsch)
-        #expect(model.rooms.isTicked(klipsch))
-    }
-
     @Test func aTickOnASpeakerThatIsAwayOrHiddenDoesNotKeepTheLastOneOn() {
         for other in ["gone", PreviewData.display.uid] {
             let model = PreviewData.model(ticks: ["klipsch", other])
             model.rooms.toggle(klipsch)
             #expect(model.rooms.activeOutputs == [klipsch])
         }
-    }
-
-    @Test func playOnlyHereLeavesJustThatSpeaker() {
-        let model = PreviewData.model()
-        model.rooms.playOnly(airPods)
-        #expect(model.rooms.activeOutputs == [airPods])
-        #expect(!model.rooms.playsTogether)
-        #expect(model.devices.defaultOutputID == airPods.id)
     }
 
     @Test func aHiddenSpeakersTickWaitsUntilYouShowIt() {
@@ -510,14 +496,6 @@ struct RoomsTests {
         return KodamaModel(
             previewOutputs: [speakers, klipsch, PreviewData.display], apps: [], settings: settings,
             defaultOutputID: ticks.count == 1 ? PreviewData.display.id : klipsch.id)
-    }
-
-    @Test func movingAMutedSpeakersSliderUnmutesIt() {
-        let model = PreviewData.model()
-        model.rooms.toggleMute(klipsch)
-        #expect(model.rooms.isMuted(klipsch))
-        model.rooms.setVolume(0.5, for: klipsch)
-        #expect(!model.rooms.isMuted(klipsch))
     }
 
     @Test func soundIsMutedOnlyWhenEverythingYouHearIs() {

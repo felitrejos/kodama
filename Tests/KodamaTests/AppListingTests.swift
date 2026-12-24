@@ -17,13 +17,6 @@ struct AppListingTests {
         #expect(listing.listed.isEmpty)
     }
 
-    @Test func playingForAMomentEarnsARow() {
-        var listing = AppListing()
-        listing.update([music(playing: true)], at: start)
-        listing.update([music(playing: true)], at: start + AppListing.playingToBeListed)
-        #expect(listing.listed == ["music"])
-    }
-
     @Test func stoppingAfterPlayingForAMomentEarnsARow() {
         var listing = AppListing()
         listing.update([music(playing: true)], at: start)
@@ -37,6 +30,7 @@ struct AppListingTests {
         #expect(listing.nextListing == start + AppListing.playingToBeListed)
         listing.update([music(playing: true)], at: start + AppListing.playingToBeListed)
         #expect(listing.nextListing == nil)
+        #expect(listing.listed == ["music"])
     }
 
     @Test func anAppPlayingLongerThanAPauseLastsKeepsItsRow() {

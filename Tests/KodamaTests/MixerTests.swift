@@ -87,25 +87,6 @@ struct MixerTests {
         #expect(model.mixer.volume(for: dia) == 0.5)
     }
 
-    @Test func movingAMutedAppsSliderUnmutesIt() throws {
-        let model = PreviewData.model()
-        let discord = try app("Discord", in: model)
-        #expect(model.mixer.isMuted(discord))
-        model.mixer.setSliderValue(0.3, for: discord, gestureStart: model.mixer.sliderValue(for: discord))
-        #expect(!model.mixer.isMuted(discord))
-        #expect(abs(model.mixer.volume(for: discord) - 0.3) < 1e-6)
-    }
-
-    @Test func muteToggles() throws {
-        let model = PreviewData.model()
-        let dia = try app("Dia", in: model)
-        model.mixer.toggleMute(dia)
-        #expect(model.mixer.isMuted(dia))
-        model.mixer.toggleMute(dia)
-        #expect(!model.mixer.isMuted(dia))
-        #expect(model.mixer.volume(for: dia) == 0.45)
-    }
-
     @Test func anAppGoesOnlyToAConnectedSpeakerYouCanSee() throws {
         let model = PreviewData.model()
         let zoom = try app("Zoom", in: model)

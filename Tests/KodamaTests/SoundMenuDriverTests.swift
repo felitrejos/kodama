@@ -20,19 +20,13 @@ struct SoundMenuDriverTests {
         #expect(model.problems.current == nil)
     }
 
-    @Test func aFailedChangeSaysWhatWentWrong() async {
-        let model = model()
-        model.soundMenu.run { throw KodamaOutputError.failed }
-        await finish(model)
-        #expect(model.problems.problem(about: .general)?.message == "Couldn't set up Kodama's output.")
-    }
-
-    @Test func aFailedChangeIsReportedOutsideThePanel() async {
+    @Test func aFailedChangeSaysWhatWentWrongInAndOutsideThePanel() async {
         let model = model()
         var reported: [String] = []
         model.soundMenu.failed = { reported.append($0) }
         model.soundMenu.run { throw KodamaOutputError.failed }
         await finish(model)
+        #expect(model.problems.problem(about: .general)?.message == "Couldn't set up Kodama's output.")
         #expect(reported == ["Couldn't set up Kodama's output."])
     }
 

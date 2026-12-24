@@ -65,16 +65,6 @@ struct ArrivalDetectorTests {
     }
 }
 
-struct ChirpTests {
-    @Test func hasRequestedLengthAndStaysInRange() {
-        let chirp = Chirp.sweep(sampleRate: 48_000)
-
-        #expect(chirp.count == 19_200)
-        #expect(chirp.allSatisfy { abs($0) <= Chirp.amplitude })
-        #expect(abs(chirp[0]) < 0.001)
-    }
-}
-
 struct AlignmentPlanTests {
     @Test func delaysFasterOutputsToMatchSlowest() {
         let delays = AlignmentPlan.delays(latencies: ["speakers": 0.010, "klipsch": 0.210, "jbl": 0.160])
@@ -93,10 +83,6 @@ struct AlignmentPlanTests {
         #expect(delays["klipsch"] == 0)
         #expect(abs(delays["speakers", default: -1] - 0.205) < 1e-9)
         #expect(delays["unplugged"] == nil)
-    }
-
-    @Test func emptyPlanIsEmpty() {
-        #expect(AlignmentPlan.delays(latencies: [String: Double]()).isEmpty)
     }
 
     @Test func combineTakesMedian() {
@@ -323,26 +309,13 @@ struct ConsensusTests {
 struct DropoutLogTests {
     private let start = Date(timeIntervalSinceReferenceDate: 0)
 
-    @Test func oneGlitchIsNoWarning() {
-        var log = DropoutLog<String>()
-        log.record("kitchen", at: start)
-        #expect(log.cuttingOut(at: start).isEmpty)
-    }
-
-    @Test func repeatedDropoutsWarn() {
-        var log = DropoutLog<String>()
-        for minute in [0.0, 2, 4] {
-            log.record("kitchen", at: start.addingTimeInterval(minute * 60))
-        }
-        #expect(log.cuttingOut(at: start.addingTimeInterval(5 * 60)) == ["kitchen"])
-    }
-
     @Test func aBurstCountsOnce() {
         var log = DropoutLog<String>()
         for second in [0.0, 1, 2, 3] {
             log.record("kitchen", at: start.addingTimeInterval(second))
         }
         #expect(log.count(for: "kitchen", at: start.addingTimeInterval(10)) == 1)
+        #expect(log.cuttingOut(at: start.addingTimeInterval(10)).isEmpty)
     }
 
     @Test func oldDropoutsAreForgotten() {

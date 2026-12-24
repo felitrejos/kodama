@@ -20,12 +20,6 @@ struct SettingsTests {
         #expect(settings.kodamaMutes == ["tv"])
     }
 
-    @Test func aMeasurementSavedWithItsOldStrengthStillLoads() throws {
-        let saved = #"{"groups":[{"name":"Desk","outputs":["klipsch","speakers"],"measurements":{"klipsch":{"latency":0.25,"spread":0.001,"strength":0.4}}}]}"#
-        let settings = try JSONDecoder().decode(KodamaSettings.self, from: Data(saved.utf8))
-        #expect(settings.alignments.first?.measurements["klipsch"] == Measurement(latency: 0.25, spread: 0.001))
-    }
-
     @Test func aSavedNudgeCarriesOverAsACorrection() throws {
         let saved = #"{"groups":[{"name":"Desk","outputs":["klipsch","speakers"],"trims":{"klipsch":0.002},"drifts":{"klipsch":0.002,"speakers":0.001}}]}"#
         let settings = try JSONDecoder().decode(KodamaSettings.self, from: Data(saved.utf8))
@@ -46,13 +40,14 @@ struct SettingsTests {
 
     @Test func aGroupsAlignmentCarriesOverToItsSetOfSpeakers() throws {
         let older = #"{"name":"Den","outputs":["klipsch","speakers"],"calibratedAt":1000,"drifts":{"klipsch":0.001}}"#
-        let newer = #"{"name":"Living Room","outputs":["speakers","klipsch"],"calibratedAt":2000,"drifts":{"klipsch":0.002}}"#
+        let newer = #"{"name":"Living Room","outputs":["speakers","klipsch"],"calibratedAt":2000,"measurements":{"klipsch":{"latency":0.25,"spread":0.001,"strength":0.4}},"drifts":{"klipsch":0.002}}"#
         let alone = #"{"name":"Desk","outputs":["klipsch"],"drifts":{"klipsch":0.003}}"#
         let unaligned = #"{"name":"Kitchen","outputs":["klipsch","airpods"]}"#
         let saved = #"{"groups":[\#(older),\#(newer),\#(alone),\#(unaligned)]}"#
         let settings = try JSONDecoder().decode(KodamaSettings.self, from: Data(saved.utf8))
         #expect(settings.alignments.map(\.speakers) == [["klipsch", "speakers"]])
         #expect(settings.alignments.first?.drifts == ["klipsch": 0.002])
+        #expect(settings.alignments.first?.measurements == ["klipsch": Measurement(latency: 0.25, spread: 0.001)])
     }
 
     @Test func syncOnWithAGroupCarriesOverAsTheTicks() throws {
