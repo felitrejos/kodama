@@ -19,6 +19,7 @@ struct Snapshots {
             try await shot("highlight-\(suffix)", PreviewData.model(), scheme, keys: [.down])
             try await shot("highlight-contrast-\(suffix)", PreviewData.model(), scheme, keys: Array(repeating: .down, count: 5)) { AnyView($0.environment(\._colorSchemeContrast, .increased)) }
             try await shot("apps-\(suffix)", PreviewData.model(), scheme, keys: Array(repeating: .down, count: 6) + [.return])
+            try await shot("hidden-apps-\(suffix)", PreviewData.model(hiddenApps: ["Dia"]), scheme, keys: Array(repeating: .down, count: 6) + [.return] + Array(repeating: .down, count: PreviewData.apps.count + 1) + [.return])
             var away = PreviewData.settings
             away.ticks = ["klipsch", "airpods"]
             away.speakerNames = ["airpods": PreviewData.airPods.name]

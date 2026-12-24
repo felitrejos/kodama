@@ -420,8 +420,7 @@ private struct AppsPane: View {
     private var items: [Item] {
         let shown = model.mixer.visibleApps.map { Item(id: $0.id, name: $0.name, icon: $0.icon, app: $0) }
         let hidden = model.mixer.hiddenApps.map { app in
-            let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: app.id)
-            return Item(id: app.id, name: app.name, icon: url.map { NSWorkspace.shared.icon(forFile: $0.path) } ?? NSWorkspace.shared.icon(for: .application), app: nil)
+            Item(id: app.id, name: app.name, icon: .icon(ofApp: app.id), app: nil)
         }
         return (shown + hidden).sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }

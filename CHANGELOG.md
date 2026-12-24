@@ -19,7 +19,8 @@ Kodo is now Kodama, with a new icon, a new panel and a welcome you play yourself
   panel says In sync once they are.
 - Settings has its own window: open at login, the menu bar icon, which speakers and apps are
   shown, and whether Kodama listens to keep speakers in sync.
-- App volumes moved behind Apps in the panel.
+- App volumes moved behind Apps in the panel. The apps you hid are at the end of the list,
+  ready to show again.
 - Kodama tells you when there's a new version and installs it.
 - Kodama needs macOS 27. On macOS 26, stay on Kodo 0.5.0.
 

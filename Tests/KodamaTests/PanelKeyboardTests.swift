@@ -34,9 +34,10 @@ struct PanelKeyboardTests {
         #expect(model.rooms.isTicked(speakers))
     }
 
-    @Test func returnOnTheFirstAppMutesIt() async throws {
+    @Test func aHiddenAppComesBackFromTheEndOfTheAppsList() async throws {
         let model = PreviewData.model()
         let dia = try #require(model.mixer.visibleApps.first)
+        model.mixer.hide(dia)
         let panel = try await show(model)
         defer { panel.orderOut(nil) }
         for _ in 0..<(model.devices.listedOutputs.count + 2) {
@@ -44,10 +45,13 @@ struct PanelKeyboardTests {
         }
         try panel.press(.return)
         try await Task.sleep(for: .milliseconds(500))
-        for key in [Key.down, .down, .return] {
-            try panel.press(key)
+        for _ in 0..<(model.mixer.visibleApps.count + 2) {
+            try panel.press(.down)
         }
-        #expect(model.mixer.isMuted(dia))
+        try panel.press(.return)
+        try panel.press(.down)
+        try panel.press(.return)
+        #expect(model.mixer.visibleApps.contains(dia))
     }
 
     @Test func theKeysSkipAnAwaySpeakerWhoseTickCannotComeOff() async throws {

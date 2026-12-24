@@ -41,7 +41,8 @@ spirit in a clearing: awake if it's playing, asleep if it isn't.
   microphone and lines the speakers up. Click Align to do it right away, with a
   short chirp from each one. The button says In sync once they are.
 - **A volume for every app.** Turn an app down, mute it, or send it to other
-  speakers, like a call on your AirPods.
+  speakers, like a call on your AirPods. Hide the ones you never change; they
+  wait at the end of the list.
 - **A volume for your monitor**, even on HDMI or DisplayPort, where macOS has
   none.
 - **Works with the Sound menu.** Pick a speaker there and Kodama plays it alone.

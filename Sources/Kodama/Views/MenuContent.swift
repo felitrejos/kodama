@@ -8,6 +8,7 @@ struct MenuContent: View {
 
     @State private var highlight: String?
     @State private var showsApps = false
+    @State private var showsHiddenApps = false
     @FocusState private var focused: Bool
     @Namespace private var glass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -154,6 +155,7 @@ struct MenuContent: View {
                     ForEach(apps) { app in
                         AppRow(model: model, app: app, highlight: $highlight)
                     }
+                    HiddenApps(model: model, isOpen: $showsHiddenApps.animation(Design.animation(reducingMotion: reduceMotion)), highlight: $highlight)
                 }
                 .padding(.horizontal, Design.listInset)
                 .padding(.bottom, Design.listInset)
@@ -167,6 +169,7 @@ struct MenuContent: View {
     private func openApps() {
         withAnimation(Design.animation(reducingMotion: reduceMotion)) {
             showsApps = true
+            showsHiddenApps = false
             highlight = nil
         }
     }
@@ -183,13 +186,23 @@ struct MenuContent: View {
     /// What each thing does from the keyboard, in the order they're shown.
     private var choices: [KeyChoice] {
         if showsApps {
-            return [KeyChoice(id: Self.backID, activate: closeApps)] + model.mixer.visibleApps.map { app in
+            var choices = [KeyChoice(id: Self.backID, activate: closeApps)] + model.mixer.visibleApps.map { app in
                 KeyChoice(id: AppRow.id(app)) {
                     model.mixer.toggleMute(app)
                 } adjust: { step in
                     model.mixer.changeVolume(of: app, by: step)
                 }
             }
+            let hidden = model.mixer.hiddenApps
+            if !hidden.isEmpty {
+                choices.append(KeyChoice(id: HiddenApps.id) { showsHiddenApps.toggle() })
+            }
+            if showsHiddenApps {
+                choices += hidden.map { app in
+                    KeyChoice(id: HiddenApps.rowID(app.id)) { model.mixer.show(appID: app.id) }
+                }
+            }
+            return choices
         }
         var choices = model.devices.listedOutputs.map { output in
             KeyChoice(id: SpeakerRow.id(output)) {
