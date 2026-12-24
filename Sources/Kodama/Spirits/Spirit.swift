@@ -8,18 +8,21 @@ struct SpiritPose: Equatable {
     var tip = 0.0
     /// 1 with its eyes open, 0 asleep.
     var wakefulness = 1.0
+    /// How far its lids are up while it's awake, 0 to 1. Only the eyes change with it.
+    var lids = 1.0
     /// How far it's lit by the warm light, 0 to 1.
     var warmth = 0.0
 }
 
 extension SpiritPose: Animatable {
-    var animatableData: AnimatablePair<AnimatablePair<Double, Double>, AnimatablePair<Double, Double>> {
-        get { AnimatablePair(AnimatablePair(turn, tip), AnimatablePair(wakefulness, warmth)) }
+    var animatableData: AnimatablePair<AnimatablePair<Double, Double>, AnimatablePair<Double, AnimatablePair<Double, Double>>> {
+        get { AnimatablePair(AnimatablePair(turn, tip), AnimatablePair(wakefulness, AnimatablePair(lids, warmth))) }
         set {
             turn = newValue.first.first
             tip = newValue.first.second
             wakefulness = newValue.second.first
-            warmth = newValue.second.second
+            lids = newValue.second.second.first
+            warmth = newValue.second.second.second
         }
     }
 }
@@ -55,7 +58,10 @@ struct Spirit: View, Animatable {
         .brightness(-0.12 * (1 - pose.wakefulness))
         .overlay { eye(left: true) }
         .overlay { eye(left: false) }
-        .background(alignment: .top) { shadow }
+        .background(alignment: .top) {
+            SpiritShadow(shape: shape, unit: unit, height: height)
+                .offset(y: (shape.ground * shape.side + height) * unit - shape.width * unit * 0.15)
+        }
         .frame(width: shape.width * unit, height: shape.ground * side, alignment: .top)
         .accessibilityHidden(true)
     }
@@ -65,7 +71,7 @@ struct Spirit: View, Animatable {
         let angle = (left ? -rest : rest) + pose.turn
         if cos(angle) > 0.05 {
             let radius = shape.eyeRadius * unit
-            let openness = max(pose.wakefulness, 0)
+            let openness = max(pose.wakefulness * pose.lids, 0)
             ZStack {
                 Art.eye
                     .resizable()
@@ -83,12 +89,21 @@ struct Spirit: View, Animatable {
         }
     }
 
-    private var shadow: some View {
+}
+
+/// What a spirit leaves on the ground, fainter the higher it is.
+struct SpiritShadow: View {
+    let shape: SpiritShape
+    let unit: CGFloat
+    var height = 0.0
+
+    var body: some View {
+        let size = CGSize(width: shape.width * unit * 1.15, height: shape.width * unit * 0.3)
         Ellipse()
             .fill(RadialGradient(colors: [.black.opacity(0.55), .black.opacity(0)], center: .center, startRadius: 0, endRadius: 0.5))
             .frame(width: 1, height: 1)
-            .scaleEffect(x: shape.width * unit * 1.15, y: shape.width * unit * 0.3)
-            .offset(y: (shape.ground * shape.side + height) * unit)
+            .scaleEffect(x: size.width, y: size.height)
+            .frame(width: size.width, height: size.height)
             .opacity(max(1 - height / 3, 0))
     }
 }

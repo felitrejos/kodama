@@ -49,7 +49,7 @@ struct LivingSpirit: View {
     }
 
     private var pose: SpiritPose {
-        var pose = SpiritPose(wakefulness: isAwake ? (blinks ? 0.08 : 1) : 0)
+        var pose = SpiritPose(wakefulness: isAwake ? 1 : 0, lids: blinks ? 0.08 : 1)
         if let target, isAwake {
             // Far things turn the head as far as it goes; near ones only a little.
             let reach = 5 * unit

@@ -18,6 +18,8 @@ enum SpiritShape: String, CaseIterable {
     /// Where the eyes and the middle of the base are, down the picture from 0 to 1.
     var eyeLine: Double { measurements.eyeLine }
     var ground: Double { measurements.ground }
+    /// How far its eyes are below the top of its head.
+    var crownToEyes: Double { height - (ground - eyeLine) * side }
 
     private struct Measurements {
         let side, width, height, girth, ground, eyeSpread, eyeLine, eyeRadius: Double

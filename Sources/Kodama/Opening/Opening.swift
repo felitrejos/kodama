@@ -2,20 +2,23 @@ import KodamaCore
 import Observation
 import QuartzCore
 
-/// The story Kodama opens with. Your Mac sleeps in a clearing. A knock wakes it and calls your
-/// other speakers out from between the trees; the next one comes back as an echo; Kodama
-/// listens to each and lines them up; and the last knock lands as one sound.
+/// The story Kodama opens with. Your Mac's spirit peeks over the top of the screen, slips and
+/// drops in, and the forest rolls in around it. A knock calls your other speakers out from
+/// between the trees; the next one comes back as an echo; Kodama listens to each and lines
+/// them up; and the last knock lands as one sound.
 @MainActor
 @Observable
 final class Opening {
     enum Step {
-        case arriving, asleep, gathering, gathered, echoing, echoed, listening, linedUp, together, leaving, over
+        case peeking, falling, landed, alone, gathering, gathered, echoing, echoed, listening, linedUp, together, leaving, over
     }
 
-    private(set) var step = Step.arriving
+    private(set) var step = Step.peeking
     private(set) var actors: [StageActor]
     /// How late each speaker was heard after the first, in seconds, by UID.
     private(set) var lateness: [String: Double] = [:]
+    /// How far the forest has rolled in, 0 to 1.
+    private(set) var arrival = 0.0
     /// How far the warm light has come up, and the title with it, 0 to 1.
     private(set) var warmth = Spring(0, period: 2.4, bounce: 0)
     /// The spirit leaving for the menu bar: how long it has been in the air, 0 to 1.
@@ -29,6 +32,8 @@ final class Opening {
     @ObservationIgnored private var time = 0.0
     @ObservationIgnored private var cues: [(time: Double, action: () -> Void)] = []
     @ObservationIgnored private var listening: Task<Void, Never>?
+    /// Where the first one looks while it peeks, or nil for your pointer.
+    @ObservationIgnored private var glance: (x: Double, y: Double)?
     /// The one everybody watches.
     @ObservationIgnored private var watched: String?
 
@@ -36,6 +41,7 @@ final class Opening {
     /// are too short to see.
     private static let echoGap = 0.17
     static let flightTime = 0.85
+    private static let arrivalTime = 1.5
     private static let spacing = 0.7
 
     /// Who comes on stage: the Mac's own speakers first, or the ones it plays through if it has
@@ -75,20 +81,23 @@ final class Opening {
     }
 
     var canKnock: Bool {
-        [.asleep, .gathered, .linedUp].contains(step)
+        [.alone, .gathered, .linedUp].contains(step)
     }
 
     // MARK: - What you do
 
     func knock(on id: String) {
+        if step == .peeking {
+            return slip()
+        }
         guard canKnock, let struck = actors.firstIndex(where: { $0.id == id }) else {
             return
         }
         Trackpad.tap()
         actors[struck].lean.velocity += (pointer.map { $0.x > actors[struck].x } ?? false) ? -1.1 : 1.1
         switch step {
-        case .asleep:
-            wakeTheMac()
+        case .alone:
+            callTheOthers()
         case .gathered:
             echo(from: struck)
         default:
@@ -122,9 +131,40 @@ final class Opening {
 
     // MARK: - The story
 
-    private func wakeTheMac() {
+    /// - Parameters:
+    ///   - ceiling: How high the top of the screen is above the floor, in the spirits' units.
+    ///   - brim: How far the menu bar covers it.
+    func begin(ceiling: Double, brim: Double) {
+        actors[0].hang(from: ceiling)
+        glance = (-9, ceiling * 0.6)
+        after(0.6) { [self] in actors[0].peek(brim + 0.15) }
+        after(1.4) { [self] in glance = (9, ceiling * 0.6) }
+        after(2.1) { [self] in glance = nil }
+        after(2.8) { [self] in actors[0].duck() }
+        after(3.3) { [self] in
+            actors[0].peek(brim + 1.1)
+            actors[0].lean.velocity += 9
+        }
+        after(4.1) { [self] in slip() }
+    }
+
+    private func slip() {
+        step = .falling
+        cues = []
+        glance = nil
+        actors[0].letGo()
+    }
+
+    private func land() {
+        step = .landed
         sound.knock(on: outputs[0])
-        actors[0].wake()
+        Trackpad.tap()
+        after(0.75) { [self] in hop(actors[0].id, strength: 0.3) }
+        after(1.2) { [self] in step = .alone }
+    }
+
+    private func callTheOthers() {
+        sound.knock(on: outputs[0])
         actors[0].hop()
         guard outputs.count > 1 else {
             // With nothing to line up, one knock is the whole story.
@@ -206,6 +246,9 @@ final class Opening {
         due.forEach { $0.action() }
 
         warmth.step(elapsed)
+        if step != .peeking, step != .falling {
+            arrival = min(arrival + elapsed / Self.arrivalTime, 1)
+        }
         if let flight {
             self.flight = min(flight + elapsed / Self.flightTime, 1)
         }
@@ -215,13 +258,13 @@ final class Opening {
             if let watching {
                 actor.look(at: watching.id == actor.id ? nil : (watching.x, flight.map { 3 + 18 * $0 } ?? watching.shape.height * 0.6))
             } else {
-                actor.look(at: actor.isHome ? pointer : nil)
+                actor.look(at: actor.isHome ? glance ?? pointer : nil)
             }
             actor.advance(by: elapsed)
             actors[index] = actor
         }
-        if step == .arriving, time > 1.4 {
-            step = .asleep
+        if step == .falling, actors[0].height == 0 {
+            land()
         } else if step == .gathering, actors.allSatisfy(\.isHome) {
             step = .gathered
         }

@@ -77,6 +77,8 @@ struct Snapshots {
         let opening = Opening(outputs: outputs, sound: sound)
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1280, height: 800), styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
+        window.isOpaque = false
+        window.backgroundColor = .clear
         window.contentView = NSHostingView(rootView: OpeningView(opening: opening, icon: CGRect(x: 1000, y: 4, width: 18, height: 18)) { false })
         window.orderFrontRegardless()
         func play(_ seconds: Double, then name: String) async throws {
@@ -86,7 +88,16 @@ struct Snapshots {
             try await Task.sleep(for: .milliseconds(600))
             try draw(window, as: "opening-\(name)")
         }
-        try await play(1.6, then: "1-asleep")
+        let layout = StageLayout(size: window.frame.size, reach: opening.reach)
+        opening.begin(ceiling: layout.ceiling, brim: 33 / layout.unit)
+        try await play(1.3, then: "0-a-peek")
+        try await play(0.7, then: "0-b-other-way")
+        try await play(1.9, then: "0-c-leaning")
+        try await play(0.55, then: "0-d-falling")
+        try await play(0.4, then: "0-e-landed")
+        try await play(0.12, then: "0-f-mist")
+        try await play(0.25, then: "0-g-forest")
+        try await play(1.6, then: "1-alone")
         opening.knock(on: "speakers")
         try await play(1.5, then: "2-coming")
         try await play(3, then: "3-gathered")

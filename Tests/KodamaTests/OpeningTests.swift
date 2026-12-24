@@ -38,12 +38,12 @@ struct OpeningTests {
         var hasEnded = false
         opening.ended = { hasEnded = true }
 
-        play(opening, 2)
-        #expect(opening.step == .asleep)
+        arrive(opening)
+        #expect(opening.step == .alone)
         opening.knock(on: "speakers")
         play(opening, 6)
         #expect(opening.step == .gathered)
-        #expect(opening.actors.allSatisfy { $0.isHome && $0.isAwake })
+        #expect(opening.actors.allSatisfy { $0.isHome })
 
         opening.knock(on: "klipsch")
         #expect(sound.knocks.last?["klipsch"] == 0, "The echo starts where you knocked")
@@ -70,18 +70,18 @@ struct OpeningTests {
     @Test func oneSpeakerNeedsOneKnock() {
         let sound = QuietSound()
         let opening = Opening(outputs: [speakers], sound: sound)
-        play(opening, 2)
+        arrive(opening)
         opening.knock(on: "speakers")
         play(opening, 5)
         #expect(opening.step == .over)
-        #expect(sound.knocks.count == 1)
+        #expect(sound.knocks.count == 2, "It lands, and you knock")
     }
 
     @Test func withNothingToMeasureItSkipsStraightToTheLastKnock() {
         let sound = QuietSound()
         sound.canListen = false
         let opening = Opening(outputs: [speakers, airPods], sound: sound)
-        play(opening, 2)
+        arrive(opening)
         opening.knock(on: "speakers")
         play(opening, 6)
         opening.knock(on: "speakers")
@@ -101,7 +101,7 @@ struct OpeningTests {
         let sound = QuietSound()
         sound.arrivals = [:]
         let opening = Opening(outputs: [speakers, klipsch], sound: sound)
-        play(opening, 2)
+        arrive(opening)
         opening.knock(on: "speakers")
         play(opening, 6)
         opening.knock(on: "speakers")
@@ -121,11 +121,32 @@ struct OpeningTests {
         let opening = Opening(outputs: [speakers, klipsch], sound: sound)
         var ends = 0
         opening.ended = { ends += 1 }
-        play(opening, 2)
+        arrive(opening)
         opening.stop()
         opening.stop()
         play(opening, 2)
         #expect(ends == 1 && sound.hasEnded)
+    }
+
+    @Test func clickingItWhileItPeeksMakesItFall() {
+        let sound = QuietSound()
+        let opening = Opening(outputs: [speakers, klipsch], sound: sound)
+        opening.begin(ceiling: 12.7, brim: 0.5)
+        play(opening, 1.2)
+        #expect(opening.step == .peeking)
+        opening.knock(on: "speakers")
+        play(opening, 1)
+        #expect(opening.step == .landed)
+        #expect(opening.actors[0].roll == 0, "It lands on its feet")
+        #expect(sound.knocks.count == 1)
+        play(opening, 4)
+        #expect(opening.step == .alone && opening.arrival == 1)
+    }
+
+    /// Up to where it waits for the first knock.
+    private func arrive(_ opening: Opening) {
+        opening.begin(ceiling: 12.7, brim: 0.5)
+        play(opening, 6.5)
     }
 
     private func play(_ opening: Opening, _ seconds: Double) {

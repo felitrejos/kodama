@@ -8,6 +8,7 @@ final class OpeningStage {
 
     private let window: StageWindow
     private let opening: Opening
+    private let menuBarHeight: CGFloat
     private var link: CADisplayLink?
     private var lastFrame: CFTimeInterval?
     private var observers: [NSObjectProtocol] = []
@@ -15,10 +16,15 @@ final class OpeningStage {
     /// - Parameter icon: Kodama's place in the menu bar, on the screen.
     init(opening: Opening, on screen: NSScreen, icon: NSRect, isSilent: @escaping () -> Bool) {
         self.opening = opening
+        menuBarHeight = screen.frame.maxY - screen.visibleFrame.maxY
         let spot = CGRect(x: icon.midX - 9 - screen.frame.minX, y: screen.frame.maxY - icon.midY - 9, width: 18, height: 18)
         window = StageWindow(contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
-        window.backgroundColor = .black
+        // Your desktop shows until the forest arrives, and takes no clicks meanwhile.
+        window.isOpaque = false
+        window.backgroundColor = .clear
+        window.hasShadow = false
+        window.ignoresMouseEvents = false
         window.level = Self.level
         window.collectionBehavior = [.fullScreenAuxiliary, .moveToActiveSpace]
         window.acceptsMouseMovedEvents = true
@@ -29,11 +35,9 @@ final class OpeningStage {
     }
 
     func begin() {
-        window.alphaValue = 0
         window.makeKeyAndOrderFront(nil)
-        NSAnimationContext.animate(.easeInOut(duration: 1.3)) {
-            window.animator().alphaValue = 1
-        }
+        let layout = StageLayout(size: window.frame.size, reach: opening.reach)
+        opening.begin(ceiling: layout.ceiling, brim: menuBarHeight / layout.unit)
         let link = window.displayLink(target: self, selector: #selector(frame))
         link.add(to: .main, forMode: .common)
         self.link = link

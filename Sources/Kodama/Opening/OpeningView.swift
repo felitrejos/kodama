@@ -10,23 +10,20 @@ struct OpeningView: View {
 
     @FocusState private var isFocused: Bool
 
-    /// Where the spirits stand, and where the ground meets the mist, down the stage.
-    private static let floor = 0.84
-    private static let horizon = 0.70
-
     var body: some View {
         GeometryReader { geometry in
             let size = geometry.size
-            let unit = min(size.height * 0.066, size.width * 0.44 / opening.reach)
+            let layout = StageLayout(size: size, reach: opening.reach)
+            let unit = layout.unit
             ZStack {
-                ClearingBackdrop(warmth: opening.warmth.value)
+                ForestArrival(warmth: opening.warmth.value, progress: opening.arrival, origin: CGPoint(x: size.width / 2, y: layout.floor))
                 title(size)
                 ForEach(opening.actors.sorted { $0.distance > $1.distance }) { actor in
-                    spirit(actor, unit: unit, size: size)
+                    spirit(actor, on: layout)
                 }
                 ForEach(opening.actors) { actor in
                     label(actor)
-                        .position(x: size.width / 2 + actor.x * unit, y: size.height * Self.floor + 40)
+                        .position(x: size.width / 2 + actor.x * unit, y: layout.floor + 40)
                 }
                 prompt
                     .position(x: size.width / 2, y: size.height * 0.94)
@@ -34,7 +31,7 @@ struct OpeningView: View {
             .contentShape(.rect)
             .onContinuousHover { phase in
                 if case .active(let point) = phase {
-                    opening.pointer = ((point.x - size.width / 2) / unit, (size.height * Self.floor - point.y) / unit)
+                    opening.pointer = ((point.x - size.width / 2) / unit, (layout.floor - point.y) / unit)
                 } else {
                     opening.pointer = nil
                 }
@@ -52,17 +49,16 @@ struct OpeningView: View {
         }
     }
 
-    private func spirit(_ actor: StageActor, unit: CGFloat, size: CGSize) -> some View {
-        // Things halve in size each time they're twice as far.
-        let scale = 1 / (1 + 2.6 * actor.distance)
-        let floor = size.height * (Self.horizon + (Self.floor - Self.horizon) * scale)
-        let foot = CGPoint(x: size.width / 2 + actor.x * unit * (0.55 + 0.45 * scale), y: floor)
+    private func spirit(_ actor: StageActor, on layout: StageLayout) -> some View {
+        let unit = layout.unit
+        let (foot, scale) = layout.foot(x: actor.x, distance: actor.distance)
         let away = flight(of: actor, from: foot, unit: unit)
         var pose = actor.pose
         pose.warmth = opening.warmth.value
         return Spirit(shape: actor.shape, unit: unit, pose: pose, height: away.isFlying ? 100 : actor.height)
             .scaleEffect(x: 1 + actor.squash.value * 0.7, y: 1 - actor.squash.value, anchor: .bottom)
             .rotationEffect(.radians(actor.lean.value * 0.12), anchor: .bottom)
+            .rotationEffect(.radians(actor.roll), anchor: UnitPoint(x: 0.5, y: 1 - actor.shape.height / (2 * actor.shape.ground * actor.shape.side)))
             .offset(y: -actor.height * unit)
             .scaleEffect(scale * away.scale, anchor: .bottom)
             // The mist lies between you and what's far.
@@ -107,7 +103,7 @@ struct OpeningView: View {
     }
 
     @ViewBuilder private func label(_ actor: StageActor) -> some View {
-        let isShown = actor.isHome && actor.isAwake && ![.together, .leaving, .over].contains(opening.step)
+        let isShown = actor.isHome && ![.peeking, .falling, .landed, .alone, .together, .leaving, .over].contains(opening.step)
         VStack(spacing: 3) {
             Text(actor.name)
                 .foregroundStyle(.white.opacity(0.7))
@@ -130,7 +126,7 @@ struct OpeningView: View {
     @ViewBuilder private var prompt: some View {
         Group {
             switch opening.step {
-            case .asleep:
+            case .alone:
                 Text(isSilent() ? "Turn your sound up, then knock" : "Knock")
             case .gathered:
                 Text("Knock again")
