@@ -36,14 +36,16 @@ struct SpiritRow {
     /// The middle of each spirit along the row, in the order given.
     let centers: [CGFloat]
 
-    init(_ shapes: [SpiritShape], width: CGFloat, unit: CGFloat, spacing: Double = 0.25) {
+    /// - Parameter anchor: The spirit that stands at 0, for a row with no width of its own.
+    init(_ shapes: [SpiritShape], width: CGFloat, unit: CGFloat, spacing: Double = 0.25, centeredOn anchor: Int? = nil) {
         let length = shapes.reduce(0) { $0 + $1.width } + spacing * Double(max(shapes.count - 1, 0))
         let fitted = min(unit, width / max(length, 1))
-        var x = (width - length * fitted) / 2
+        var x = width.isFinite ? (width - length * fitted) / 2 : 0
         self.unit = fitted
-        centers = shapes.map { shape in
+        let centers = shapes.map { shape in
             defer { x += (shape.width + spacing) * fitted }
             return x + shape.width * fitted / 2
         }
+        self.centers = centers.map { $0 - (anchor.map { centers[$0] } ?? 0) }
     }
 }

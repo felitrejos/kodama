@@ -181,6 +181,10 @@ struct KodamaSettings: Codable, Equatable {
         kodamaVolumes = kodamaVolumes.filter { uid, volume in !Self.isFullVolume(volume) || kodamaMutes.contains(uid) }
     }
 
+    static func isSaved(in defaults: UserDefaults) -> Bool {
+        defaults.data(forKey: key) != nil
+    }
+
     static func load(from defaults: UserDefaults) -> KodamaSettings {
         guard
             let data = defaults.data(forKey: key),

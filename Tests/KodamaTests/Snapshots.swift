@@ -71,6 +71,39 @@ struct Snapshots {
         }
     }
 
+    @Test func opening() async throws {
+        let outputs = [PreviewData.speakers, PreviewData.klipsch, PreviewData.display, PreviewData.airPodsMax, PreviewData.airPods]
+        let sound = QuietSound()
+        let opening = Opening(outputs: outputs, sound: sound)
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1280, height: 800), styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: OpeningView(opening: opening, icon: CGRect(x: 1000, y: 4, width: 18, height: 18)) { false })
+        window.orderFrontRegardless()
+        func play(_ seconds: Double, then name: String) async throws {
+            for _ in 0..<Int(seconds * 60) {
+                opening.advance(by: 1 / 60)
+            }
+            try await Task.sleep(for: .milliseconds(600))
+            try draw(window, as: "opening-\(name)")
+        }
+        try await play(1.6, then: "1-asleep")
+        opening.knock(on: "speakers")
+        try await play(1.5, then: "2-coming")
+        try await play(3, then: "3-gathered")
+        opening.knock(on: "speakers")
+        try await play(0.4, then: "4-echo")
+        try await play(2, then: "5-echoed")
+        opening.lineUp()
+        try await Task.sleep(for: .milliseconds(100))
+        try await play(0.5, then: "6-lined-up")
+        opening.knock(on: "klipsch")
+        try await play(0.1, then: "7-unison")
+        try await play(2.4, then: "8-warm")
+        try await play(1.35, then: "9-leaving")
+        try await play(0.5, then: "10-flying")
+        window.close()
+    }
+
     private final class NoUpdates: Updates {
         var checksAutomatically = true
         let canCheck = true
@@ -100,6 +133,16 @@ struct Snapshots {
         window.childWindows?.forEach { $0.orderOut(nil) }
         try capture(window, as: name)
         window.orderOut(nil)
+    }
+
+    /// Draws the window's view without the window server, which works on a locked Mac but
+    /// leaves out what lies behind glass.
+    private func draw(_ window: NSWindow, as name: String) throws {
+        let folder = try #require(ProcessInfo.processInfo.environment["SNAPSHOTS"])
+        let view = try #require(window.contentView)
+        let image = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+        view.cacheDisplay(in: view.bounds, to: image)
+        try #require(image.representation(using: .png, properties: [:])).write(to: URL(filePath: "\(folder)/\(name).png"))
     }
 
     private func capture(_ window: NSWindow, as name: String) throws {

@@ -57,8 +57,20 @@ final class RenderState: @unchecked Sendable {
     /// Host time at which the chirp's first frame was handed to the outputs.
     let chirpHostTime = Atomic<UInt64>(0)
 
-    /// - Parameter bufferGroups: For each output buffer the IOProc receives, which output it belongs to.
-    init(bufferGroups groups: [Int], groupCount: Int, chirp samples: [Float], historyFrames: Int) {
+    /// A knock for each output, all of the same length, one after another. Each output starts
+    /// its own `knockWaits` frames after a knock is asked for.
+    private let knocks: UnsafeMutablePointer<Float>
+    private let knockLength: Int
+    private let knockWaits: UnsafeMutablePointer<Int>
+    private let knockPositions: UnsafeMutablePointer<Int>
+    /// Goes up to ask for a knock.
+    let knockCount = Atomic<Int>(0)
+    private var playedKnockCount = 0
+
+    /// - Parameters:
+    ///   - bufferGroups: For each output buffer the IOProc receives, which output it belongs to.
+    ///   - knocks: What each output plays for a knock; empty for an engine that never knocks.
+    init(bufferGroups groups: [Int], groupCount: Int, chirp samples: [Float], knocks knockSamples: [[Float]], historyFrames: Int) {
         self.groupCount = groupCount
         delayLine = DelayLine(capacity: historyFrames)
 
@@ -84,6 +96,15 @@ final class RenderState: @unchecked Sendable {
         chirpLength = samples.count
         chirp = .allocate(capacity: samples.count)
         chirp.initialize(from: samples, count: samples.count)
+
+        let everyKnock = knockSamples.flatMap(\.self)
+        knockLength = knockSamples.first?.count ?? 0
+        knocks = .allocate(capacity: everyKnock.count)
+        knocks.initialize(from: everyKnock, count: everyKnock.count)
+        knockWaits = .allocate(capacity: groupCount)
+        knockWaits.initialize(repeating: 0, count: groupCount)
+        knockPositions = .allocate(capacity: groupCount)
+        knockPositions.initialize(repeating: knockLength, count: groupCount)
     }
 
     deinit {
@@ -93,6 +114,9 @@ final class RenderState: @unchecked Sendable {
         playedGains.deallocate()
         playedDelays.deallocate()
         chirp.deallocate()
+        knocks.deallocate()
+        knockWaits.deallocate()
+        knockPositions.deallocate()
         inputGains.deallocate()
         playedInputGains.deallocate()
         mix.deallocate()
@@ -105,10 +129,13 @@ final class RenderState: @unchecked Sendable {
         inputGains[input] = gain
     }
 
-
     func setDelay(frames: Int, gain: Float, forGroup group: Int) {
         delays[group] = min(max(frames, 0), delayLine.capacity - 8_192)
         gains[group] = gain
+    }
+
+    func setKnockWait(frames: Int, forGroup group: Int) {
+        knockWaits[group] = frames
     }
 
     // MARK: - Audio thread
@@ -129,6 +156,7 @@ final class RenderState: @unchecked Sendable {
         cycleStartFrame.store(startFrame, ordering: .relaxed)
         cycleHostTime.store(outputTime.pointee.mHostTime, ordering: .releasing)
         let chirpGroup = startChirpIfRequested(outputTime: outputTime)
+        startKnockIfRequested()
 
         for (bufferIndex, buffer) in outputs.enumerated() where bufferIndex < bufferCount {
             guard let data = buffer.mData?.assumingMemoryBound(to: Float.self) else {
@@ -155,6 +183,7 @@ final class RenderState: @unchecked Sendable {
                 left *= gain
                 right *= gain
                 let chirpSample = group == chirpGroup ? chirpSample(at: frame) : 0
+                let knockSample = knockSample(at: frame, group: group) * gain
 
                 for channel in 0..<channels {
                     let program: Float = switch (channels, channel) {
@@ -163,7 +192,7 @@ final class RenderState: @unchecked Sendable {
                     case (_, 1): right
                     default: 0
                     }
-                    data[frame * channels + channel] = SoftClip.apply(program + chirpSample)
+                    data[frame * channels + channel] = SoftClip.apply(program + chirpSample + knockSample)
                 }
             }
         }
@@ -171,6 +200,7 @@ final class RenderState: @unchecked Sendable {
         for group in 0..<groupCount {
             playedGains[group] = gains[group]
             playedDelays[group] = delays[group]
+            knockPositions[group] = min(knockPositions[group] + frameCount, knockLength)
         }
         advanceChirp(by: frameCount, playing: chirpGroup >= 0)
         let sampleTime = outputTime.pointee.mSampleTime
@@ -229,6 +259,22 @@ final class RenderState: @unchecked Sendable {
         default:
             return -1
         }
+    }
+
+    private func startKnockIfRequested() {
+        let count = knockCount.load(ordering: .acquiring)
+        guard count != playedKnockCount, knockLength > 0 else {
+            return
+        }
+        playedKnockCount = count
+        for group in 0..<groupCount {
+            knockPositions[group] = -knockWaits[group]
+        }
+    }
+
+    private func knockSample(at frame: Int, group: Int) -> Float {
+        let position = knockPositions[group] + frame
+        return position >= 0 && position < knockLength ? knocks[group * knockLength + position] : 0
     }
 
     private func chirpSample(at frame: Int) -> Float {

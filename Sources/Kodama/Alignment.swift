@@ -127,7 +127,7 @@ final class Alignment {
     // MARK: - Align
 
     private func runCalibration() async {
-        guard await microphoneAllowed() else {
+        guard await MicrophoneRecorder.isAllowed() else {
             problems.show("Kodama needs the microphone to align your speakers.", about: .align, fix: .openMicrophoneSettings)
             return
         }
@@ -172,13 +172,5 @@ final class Alignment {
             return "Couldn't hear \(names(outcome.unheard)). Turn it up or move it closer, then try again."
         }
         return nil
-    }
-
-    private func microphoneAllowed() async -> Bool {
-        switch AVCaptureDevice.authorizationStatus(for: .audio) {
-        case .authorized: true
-        case .notDetermined: await AVCaptureDevice.requestAccess(for: .audio)
-        default: false
-        }
     }
 }

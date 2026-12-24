@@ -1,3 +1,4 @@
+import AVFoundation
 import CoreAudio
 import Foundation
 import Synchronization
@@ -9,6 +10,22 @@ import Synchronization
 /// Keeping the microphone out of the aggregate also means the menu bar's recording indicator
 /// only lights up while calibrating.
 final class MicrophoneRecorder: @unchecked Sendable {
+    /// Whether Kodama may use the microphone, asking you the first time.
+    /// - Parameter isAsking: Told when macOS's question opens and closes.
+    @MainActor
+    static func isAllowed(isAsking: (Bool) -> Void = { _ in }) async -> Bool {
+        switch AVCaptureDevice.authorizationStatus(for: .audio) {
+        case .authorized:
+            return true
+        case .notDetermined:
+            isAsking(true)
+            defer { isAsking(false) }
+            return await AVCaptureDevice.requestAccess(for: .audio)
+        default:
+            return false
+        }
+    }
+
     let device: AudioDevice
     let sampleRate: Double
     private let capacity: Int

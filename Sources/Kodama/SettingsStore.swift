@@ -13,6 +13,9 @@ final class SettingsStore {
         }
     }
 
+    /// Whether Kodama had never saved anything here before this launch.
+    let isFirstRun: Bool
+
     private let defaults: UserDefaults?
     @ObservationIgnored private var saveTask: Task<Void, Never>?
     private static let saveDelay: Duration = .milliseconds(500)
@@ -20,6 +23,7 @@ final class SettingsStore {
     /// Loads the saved settings, tidied for a new launch.
     init(defaults: UserDefaults) {
         self.defaults = defaults
+        isFirstRun = !KodamaSettings.isSaved(in: defaults)
         var settings = KodamaSettings.load(from: defaults)
         settings.tidyForLaunch()
         self.settings = settings
@@ -28,6 +32,7 @@ final class SettingsStore {
     /// Settings for previews and tests, never written anywhere.
     init(preview settings: KodamaSettings) {
         defaults = nil
+        isFirstRun = false
         self.settings = settings
     }
 

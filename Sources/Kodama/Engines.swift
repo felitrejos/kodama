@@ -159,6 +159,13 @@ final class Engines {
         applyAppGains()
     }
 
+    /// Silences everything Kodama plays, so the opening can measure in a quiet room.
+    func setProgramMuted(_ muted: Bool) {
+        for slot in slots.values {
+            slot.engine.setProgramMuted(muted)
+        }
+    }
+
     /// Apps playing to Kodama run at its rate; matching the lead's spares their audio a
     /// conversion on the way to the speakers.
     private func matchKodamaOutputRate() {

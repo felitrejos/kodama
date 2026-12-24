@@ -91,6 +91,39 @@ struct RoomsTests {
         #expect(connected.devices.defaultOutputID == PreviewData.kodamaOutput.id)
     }
 
+    // MARK: - What the opening measured
+
+    private func measured(_ uids: String...) -> CalibrationOutcome {
+        CalibrationOutcome(measurements: Dictionary(uniqueKeysWithValues: uids.map { ($0, Measurement(latency: 0.2, spread: 0)) }))
+    }
+
+    @Test func theOpeningLinesUpAndPlaysTheSpeakersItHeard() {
+        let model = PreviewData.model(ticks: ["speakers"])
+        model.store.settings.alignments = []
+        model.rooms.keepOpening(measured("speakers", "klipsch"), leadUID: "klipsch", playing: true)
+        #expect(model.rooms.activeOutputs == [speakers, klipsch])
+        #expect(!model.rooms.needsCalibration)
+    }
+
+    @Test func theOpeningLeavesYourSpeakersAndAlignmentsAlone() {
+        let model = PreviewData.model(ticks: ["speakers"])
+        model.rooms.keepOpening(measured("speakers", "klipsch"), leadUID: "klipsch", playing: false)
+        #expect(model.store.settings.ticks == ["speakers"])
+
+        var better = measured("speakers", "klipsch")
+        better.measurements["klipsch"]?.latency = 0.3
+        model.rooms.keepOpening(better, leadUID: "klipsch", playing: false)
+        #expect(model.store.settings.alignments.last?.measurements["klipsch"]?.latency == 0.2)
+    }
+
+    @Test func theOpeningAlignsNothingWithoutItsLead() {
+        let model = PreviewData.model(ticks: ["speakers"])
+        model.store.settings.alignments = []
+        model.rooms.keepOpening(measured("speakers", "display"), leadUID: "klipsch", playing: true)
+        #expect(model.store.settings.alignments.isEmpty)
+        #expect(model.store.settings.ticks == ["speakers", "display"])
+    }
+
     // MARK: - Following macOS
 
     /// macOS moving the Mac's output by itself, or for a pick in the Sound menu.

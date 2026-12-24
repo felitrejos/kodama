@@ -31,6 +31,8 @@ struct Spirit: View, Animatable {
     /// Points for each unit the spirits were modelled in.
     let unit: CGFloat
     var pose = SpiritPose()
+    /// How far it's off the ground, in the same units. Its shadow stays behind and fades.
+    var height = 0.0
 
     nonisolated var animatableData: SpiritPose.AnimatableData {
         get { pose.animatableData }
@@ -86,7 +88,8 @@ struct Spirit: View, Animatable {
             .fill(RadialGradient(colors: [.black.opacity(0.55), .black.opacity(0)], center: .center, startRadius: 0, endRadius: 0.5))
             .frame(width: 1, height: 1)
             .scaleEffect(x: shape.width * unit * 1.15, y: shape.width * unit * 0.3)
-            .offset(y: shape.ground * shape.side * unit)
+            .offset(y: (shape.ground * shape.side + height) * unit)
+            .opacity(max(1 - height / 3, 0))
     }
 }
 

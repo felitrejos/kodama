@@ -11,6 +11,7 @@ final class MenuBarController: NSObject {
     private let panel = Panel()
     private let iconMenu: IconMenu
     private var host: NSView?
+    private weak var companion: NSWindow?
     /// Close the panel on a click anywhere else, as a menu would: in another app, or in
     /// another of Kodama's windows.
     private var monitors: [Any] = []
@@ -69,6 +70,33 @@ final class MenuBarController: NSObject {
         NSMenu.popUpContextMenu(iconMenu.menu, with: event, for: item.button!)
     }
 
+    /// Where the icon is on the screen, for a spirit to land on.
+    var iconFrame: NSRect? {
+        item.button?.window?.frame
+    }
+
+    var screen: NSScreen? {
+        item.button?.window?.screen ?? .main
+    }
+
+    func setIconHidden(_ hidden: Bool) {
+        icon.alphaValue = hidden ? 0 : 1
+        if !hidden {
+            icon.addSymbolEffect(.bounce)
+        }
+    }
+
+    /// Opens the panel with a window beside it that belongs to it until it closes.
+    func open(beside companion: NSWindow) {
+        self.companion = companion
+        if host == nil {
+            open()
+        }
+        let glass = panel.frame.insetBy(dx: Panel.margin, dy: Panel.margin)
+        let edge = (panel.screen?.visibleFrame.minX ?? 0) + 16
+        companion.setFrameTopLeftPoint(NSPoint(x: max(glass.minX - 16 - companion.frame.width, edge), y: glass.maxY))
+    }
+
     private func open() {
         guard let icon = item.button?.window, let screen = icon.screen else {
             item.expandedInterfaceSession?.cancel()
@@ -125,7 +153,7 @@ final class MenuBarController: NSObject {
 
     /// The panel, its popovers and the icon, whose own click toggles the panel.
     private func belongsToPanel(_ window: NSWindow) -> Bool {
-        window == panel || window.parent == panel || window == item.button?.window
+        window == panel || window.parent == panel || window == companion || window == item.button?.window
     }
 
     /// A click on the icon toggles the panel itself, so the click monitor leaves it alone.
@@ -133,7 +161,7 @@ final class MenuBarController: NSObject {
         item.button?.window?.frame.contains(NSEvent.mouseLocation) == true && item.expandedInterfaceSession == nil
     }
 
-    private func close() {
+    func close() {
         guard host != nil else {
             return
         }

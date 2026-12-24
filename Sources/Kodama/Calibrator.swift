@@ -22,22 +22,22 @@ struct CalibrationOutcome {
 /// Plays a chirp through each output in turn and times its arrival at the microphone.
 @MainActor
 struct Calibrator {
-    /// Several runs per output, interleaved so a passing noise only spoils one of them.
-    static let runs = 5
     /// Runs that agree this closely count as the same answer.
     static let agreement = 0.003
-    /// How many of the runs must agree before the answer is trusted.
-    static let minimumAgreeing = 3
 
     let engine: UnisonEngine
     let microphone: AudioDevice
+    /// Several runs per output, interleaved so a passing noise only spoils one of them.
+    var runs = 5
+    /// How many of the runs must agree before the answer is trusted.
+    var minimumAgreeing = 3
 
     /// - Parameter progress: Called with the output being measured and the fraction done.
     func measure(progress: (AudioDevice, Double) -> Void) async throws -> CalibrationOutcome {
         // How long after the chirp left to keep listening: the chirp itself plus the slowest
         // plausible output. AirPlay buffers about two seconds; Bluetooth stays well under one.
         let listenSeconds = Chirp.duration + (engine.outputs.contains { $0.transport == .airPlay } ? 3.0 : 1.0)
-        let totalSteps = Self.runs * engine.outputs.count
+        let totalSteps = runs * engine.outputs.count
 
         let recorder = MicrophoneRecorder(
             device: microphone,
@@ -53,7 +53,7 @@ struct Calibrator {
 
         var latencies: [String: [Double]] = [:]
         var step = 0
-        for _ in 0..<Self.runs {
+        for _ in 0..<runs {
             for output in engine.outputs {
                 progress(output, Double(step) / Double(totalSteps))
                 step += 1
@@ -79,7 +79,7 @@ struct Calibrator {
                 outcome.unheard.append(output.uid)
                 continue
             }
-            guard let agreed = AlignmentPlan.consensus(runs, tolerance: Self.agreement, minimumAgreeing: Self.minimumAgreeing) else {
+            guard let agreed = AlignmentPlan.consensus(runs, tolerance: Self.agreement, minimumAgreeing: minimumAgreeing) else {
                 outcome.unsteady.append(output.uid)
                 continue
             }

@@ -44,14 +44,66 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var menuBar: MenuBarController?
     private var settings: GlassWindow?
     private var update: GlassWindow?
+    private var stage: OpeningStage?
+    private var welcome: GlassWindow?
     private lazy var updater = Updater(show: { [weak self] in self?.openUpdate(focused: $0) }, close: { [weak self] in self?.update?.close() })
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.mainMenu = mainMenu
         menuBar = MenuBarController(model: model) { [weak self] in self?.openSettings() }
         model.soundMenu.failed = { SoundMenuPrompt.showFailure($0) }
-        SoundMenuPrompt.askIfNeeded(model.soundMenu)
         updater.start()
+        SoundMenuPrompt.askIfNeeded(model.soundMenu) { [weak self] in
+            guard let self, !model.store.settings.hasSeenOpening else {
+                return
+            }
+            // The icon needs a moment to find its place in the menu bar.
+            Task {
+                try? await Task.sleep(for: .milliseconds(600))
+                self.playOpening()
+            }
+        }
+    }
+
+    // MARK: - The opening
+
+    private func playOpening() {
+        guard stage == nil, let menuBar, let screen = menuBar.screen, let icon = menuBar.iconFrame else {
+            return
+        }
+        settings?.close()
+        welcome?.close()
+        let outputs = Opening.cast(from: model.devices)
+        guard let first = outputs.first, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
+            return openingEnded()
+        }
+        let sound = SpeakerSound(model: model, outputs: outputs)
+        let opening = Opening(outputs: outputs, sound: sound)
+        let stage = OpeningStage(opening: opening, on: screen, icon: icon) { [devices = model.devices] in
+            devices.isMuted(first) || (devices.volume(of: first) ?? 1) < 0.05
+        }
+        sound.isAsking = { [weak stage] in stage?.stepBack($0) }
+        opening.ended = { [weak self] in self?.openingEnded() }
+        self.stage = stage
+        menuBar.setIconHidden(true)
+        NSApp.setActivationPolicy(.regular)
+        NSApp.activate(ignoringOtherApps: true)
+        stage.begin()
+    }
+
+    private func openingEnded() {
+        stage?.end()
+        stage = nil
+        model.store.settings.hasSeenOpening = true
+        menuBar?.setIconHidden(false)
+        let card = GlassWindow(size: WelcomeCard.size, controls: [], content: WelcomeCard { [weak self] in
+            self?.welcome?.close()
+            self?.menuBar?.close()
+        }.environment(\.appearsActive, true))
+        card.level = .popUpMenu
+        welcome = card
+        present(card)
+        menuBar?.open(beside: card)
     }
 
     /// Opening Kodama again, from Finder or Spotlight, shows its Settings.
@@ -60,8 +112,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return false
     }
 
+    /// Not during the opening, whose stage would cover it.
     @objc private func openSettings() {
-        let window = settings ?? GlassWindow(size: SettingsView.size, content: SettingsView(model: model, updates: updater) {})
+        guard stage == nil else {
+            return
+        }
+        let window = settings ?? GlassWindow(size: SettingsView.size, content: SettingsView(model: model, updates: updater) { [weak self] in self?.playOpening() })
         window.setFrameAutosaveName("settings")
         settings = window
         present(window)
@@ -116,8 +172,10 @@ extension AppDelegate: NSWindowDelegate {
             settings = nil
         } else if window == update {
             update = nil
+        } else if window == welcome {
+            welcome = nil
         }
-        if settings == nil, update == nil {
+        if settings == nil, update == nil, welcome == nil, stage == nil {
             NSApp.setActivationPolicy(.accessory)
         }
     }

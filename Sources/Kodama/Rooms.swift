@@ -169,7 +169,11 @@ final class Rooms {
     /// Bluetooth link is the part most likely to crackle when its audio is resampled; wired
     /// speakers take resampling in stride. Align then lines the rest up with it.
     var leadSpeaker: AudioDevice? {
-        let active = activeOutputs
+        lead(of: activeOutputs)
+    }
+
+    /// The speaker that would lead if `active` played together.
+    func lead(of active: [AudioDevice]) -> AudioDevice? {
         let wireless = active.filter(\.isWireless)
         if let slowest = wireless.max(by: { devices.reportedLatency(of: $0) < devices.reportedLatency(of: $1) }) {
             return slowest
@@ -494,10 +498,31 @@ final class Rooms {
 
     // MARK: - Alignment
 
+    /// Keeps what the opening measured for the speakers it heard, unless you already aligned
+    /// them, and plays through them if `playing`. Without its lead, `leadUID`, a set can't be
+    /// lined up from these measurements.
+    func keepOpening(_ outcome: CalibrationOutcome, leadUID: String, playing: Bool) {
+        let heard = Set(outcome.measurements.keys)
+        guard heard.count > 1 else {
+            return
+        }
+        let isAligned = store.settings.alignments.contains { $0.speakers == heard && $0.measuredLeadUID == leadUID && heard.isSubset(of: $0.measurements.keys) }
+        if heard.contains(leadUID), !isAligned {
+            record(outcome, leadUID: leadUID, for: heard)
+        }
+        if playing {
+            setTicks(heard)
+        }
+    }
+
     /// Keeps an alignment's results for the speakers playing together, measured with
     /// `leadUID` as the clock.
     func recordCalibration(_ outcome: CalibrationOutcome, leadUID: String) {
-        updateAlignment { alignment in
+        record(outcome, leadUID: leadUID, for: playingSet)
+    }
+
+    private func record(_ outcome: CalibrationOutcome, leadUID: String, for speakers: Set<String>) {
+        updateAlignment(of: speakers) { alignment in
             // Measurements under another lead don't mix with these; start over.
             if alignment.measuredLeadUID != leadUID {
                 alignment.measurements = [:]
@@ -518,12 +543,11 @@ final class Rooms {
 
     /// Adds the extra delay the sync check heard each speaker needs.
     func addDrifts(_ corrections: [String: Double]) {
-        updateAlignment { $0.drifts.merge(corrections) { $0 + $1 } }
+        updateAlignment(of: playingSet) { $0.drifts.merge(corrections) { $0 + $1 } }
         changed(.mix)
     }
 
-    private func updateAlignment(_ update: (inout SpeakerSet) -> Void) {
-        let speakers = playingSet
+    private func updateAlignment(of speakers: Set<String>, _ update: (inout SpeakerSet) -> Void) {
         guard let index = store.settings.alignments.firstIndex(where: { $0.speakers == speakers }) else {
             var alignment = SpeakerSet(speakers: speakers)
             update(&alignment)

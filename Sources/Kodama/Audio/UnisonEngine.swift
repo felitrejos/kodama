@@ -33,7 +33,8 @@ final class UnisonEngine {
     /// - Parameters:
     ///   - clockUID: The device the others follow. Nil picks one.
     ///   - bufferFrames: The IO buffer size to ask for. Nil keeps the system's.
-    init(outputs: [AudioDevice], taps: [SystemAudioTap], clockUID: String? = nil, bufferFrames: UInt32? = nil) throws {
+    ///   - knockPitches: The note each output knocks at, for an engine that plays knocks.
+    init(outputs: [AudioDevice], taps: [SystemAudioTap], clockUID: String? = nil, bufferFrames: UInt32? = nil, knockPitches: [Double] = []) throws {
         guard !outputs.isEmpty else {
             throw EngineError.noOutputs
         }
@@ -86,12 +87,14 @@ final class UnisonEngine {
         if let bufferFrames {
             try? aggregateID.write(kAudioDevicePropertyBufferFrameSize, bufferFrames)
         }
+        let sampleRate = sampleRate
         do {
             let bufferGroups = try Self.bufferGroups(aggregateID: aggregateID, outputs: outputs)
             state = RenderState(
                 bufferGroups: bufferGroups,
                 groupCount: outputs.count,
                 chirp: Chirp.sweep(sampleRate: sampleRate),
+                knocks: knockPitches.map { Knock.samples(pitch: $0, sampleRate: sampleRate) },
                 historyFrames: Int(Self.historySeconds * sampleRate))
         } catch {
             AudioHardwareDestroyAggregateDevice(aggregateID)
@@ -172,6 +175,14 @@ final class UnisonEngine {
             let frames = Int((delays[output.uid] ?? 0) * sampleRate)
             state.setDelay(frames: frames, gain: gains[output.uid] ?? 1, forGroup: group)
         }
+    }
+
+    /// Knocks once through every output, each after its own wait in seconds, by UID.
+    func knock(waits: [String: Double]) {
+        for (group, output) in outputs.enumerated() {
+            state.setKnockWait(frames: Int((waits[output.uid] ?? 0) * sampleRate), forGroup: group)
+        }
+        state.knockCount.add(1, ordering: .releasing)
     }
 
     /// How the engine is holding up: cycles so far, glitches in the sample timeline, and

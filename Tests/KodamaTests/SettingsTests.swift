@@ -4,6 +4,15 @@ import Testing
 @MainActor
 @Suite(.timeLimit(.minutes(1)))
 struct SettingsTests {
+    @Test func onlyAMacWithNothingSavedIsAFirstRun() throws {
+        let suiteName = "KodamaTests.onlyAMacWithNothingSavedIsAFirstRun"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        #expect(SettingsStore(defaults: defaults).isFirstRun)
+        KodamaSettings().save(to: defaults)
+        #expect(!SettingsStore(defaults: defaults).isFirstRun)
+    }
+
     @Test func theVolumesKodoSetCarryOver() throws {
         let saved = #"{"ticks":["display"],"kodoVolumes":{"display":0.2},"kodoMutes":["tv"]}"#
         let settings = try JSONDecoder().decode(KodamaSettings.self, from: Data(saved.utf8))
