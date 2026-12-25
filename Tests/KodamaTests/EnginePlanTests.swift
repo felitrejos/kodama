@@ -47,11 +47,6 @@ struct EnginePlanTests {
         #expect(plan[.kodama]?.isSync == true)
     }
 
-    @Test func anAppSentToTheMacsOwnSpeakersDoesntWait() {
-        let plan = setups(sync: [speakers, klipsch], lead: klipsch, destinations: [.device(uid: speakers.uid)])
-        #expect(plan[.device(uid: speakers.uid)]?.bufferFrames == EnginePlan.instantBufferFrames)
-    }
-
     @Test func withSyncOffAMacOutputAtKodamasLevelHasEverythingCaptured() {
         let plan = setups(defaultOutput: display, levelled: [display.uid])
         #expect(plan == [.kodama: EngineSetup(outputs: [display.id], capturesEverything: true)])

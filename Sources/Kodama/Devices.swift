@@ -111,12 +111,6 @@ final class Devices {
         outputs.filter { !isHidden($0) }
     }
 
-    /// Speakers whose spirits visit when they connect. The Mac's AirPlay output comes and goes
-    /// with what you pick in Control Center.
-    var visitors: [AudioDevice] {
-        listedOutputs.filter { $0.transport != .airPlay }
-    }
-
     /// Connected outputs you hid.
     var hiddenOutputs: [AudioDevice] {
         outputs.filter(isHidden)

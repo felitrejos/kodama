@@ -5,8 +5,6 @@ import CoreAudio
 /// keys turn them all up and down, speakers without a volume of their own too.
 @MainActor
 final class VolumeKeys {
-    /// Told when the level changed by other hands than Kodama's.
-    var turned: () -> Void = {}
     private let devices: Devices
     private var balance = VolumeBalance()
     /// The Mac output's last known volume and mute, to tell the volume keys apart from
@@ -45,15 +43,6 @@ final class VolumeKeys {
         let (volume, muted) = devices.readLevel(of: output)
         // Another output's level says nothing about the keys.
         let isSameOutput = output.id == followedOutput
-        // Nor does the first reading of a level.
-        let hasMoved = if let volume, let followedVolume { abs(volume - followedVolume) > 0.001 } else { false }
-        let hasMuted = if let muted, let followedMute { muted != followedMute } else { false }
-        let wasTurned = isSameOutput && (hasMoved || hasMuted)
-        defer {
-            if wasTurned {
-                turned()
-            }
-        }
         defer {
             followedOutput = output.id
             followedVolume = volume

@@ -39,14 +39,12 @@ final class Mixer {
     @ObservationIgnored private let releases = Releases()
     private let store: SettingsStore
     private let devices: Devices
-    private let rooms: Rooms
 
     /// - Parameter apps: Apps to start with, all listed: fixed ones for previews and tests,
     ///   none for the app, which finds them with ``refresh()``.
-    init(store: SettingsStore, devices: Devices, rooms: Rooms, apps: [AudioApp]) {
+    init(store: SettingsStore, devices: Devices, apps: [AudioApp]) {
         self.store = store
         self.devices = devices
-        self.rooms = rooms
         self.apps = apps
         listing = AppListing(listing: apps.map(\.id))
         listedApps = listing.listed
@@ -175,7 +173,7 @@ final class Mixer {
     /// minutes, or adjusted. Never the ones you hid.
     var visibleApps: [AudioApp] {
         apps.filter { app in
-            !isHidden(app) && (isAdjusted(app) || isInstant(app) || listedApps.contains(app.id))
+            !isHidden(app) && (isAdjusted(app) || listedApps.contains(app.id))
         }
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
@@ -208,17 +206,8 @@ final class Mixer {
         store.settings.hiddenApps.contains(app.id)
     }
 
-    /// Whether an app skips the wait for slower speakers, as games and keyboard sounds have to,
-    /// by playing only on the Mac's own.
-    func isInstant(_ app: AudioApp) -> Bool {
-        store.settings.instantApps.contains(app.id)
-    }
-
     /// The speaker an app was sent to, if it's connected.
     func route(for app: AudioApp) -> AudioDevice? {
-        if isInstant(app), let ownSpeakers = rooms.ownSpeakers {
-            return ownSpeakers
-        }
         guard let uid = store.settings.appRoutes[app.id] else {
             return nil
         }
@@ -256,15 +245,7 @@ final class Mixer {
     }
 
     private func isAdjusted(_ app: AudioApp) -> Bool {
-        store.settings.appVolumes[app.id] != nil || store.settings.mutedApps.contains(app.id) || hasToMove(app)
-    }
-
-    /// Nothing beats leaving an instant app alone while the Mac plays only on its own speakers.
-    private func hasToMove(_ app: AudioApp) -> Bool {
-        guard let route = route(for: app) else {
-            return false
-        }
-        return !(isInstant(app) && rooms.outputsInSync == nil && devices.defaultOutput == route)
+        store.settings.appVolumes[app.id] != nil || store.settings.mutedApps.contains(app.id) || route(for: app) != nil
     }
 
     // MARK: - Actions
@@ -317,21 +298,9 @@ final class Mixer {
 
     /// Sends an app to one speaker, or back to wherever Kodama plays with `nil`.
     func setRoute(_ output: AudioDevice?, for app: AudioApp) {
-        store.settings.instantApps.remove(app.id)
         store.settings.appRoutes[app.id] = output?.uid
         if let output {
             store.settings.speakerNames[output.uid] = output.name
-        }
-        changed(.engines)
-        scheduleRelease(of: app)
-    }
-
-    /// Plays an app right away on the Mac's own speakers, or back where it played before.
-    func setInstant(_ isInstant: Bool, for app: AudioApp) {
-        if isInstant {
-            store.settings.instantApps.insert(app.id)
-        } else {
-            store.settings.instantApps.remove(app.id)
         }
         changed(.engines)
         scheduleRelease(of: app)
@@ -353,7 +322,6 @@ final class Mixer {
         store.settings.appVolumes[app.id] = nil
         store.settings.mutedApps.remove(app.id)
         store.settings.appRoutes[app.id] = nil
-        store.settings.instantApps.remove(app.id)
         changed(.engines)
     }
 

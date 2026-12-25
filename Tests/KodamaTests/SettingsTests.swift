@@ -136,7 +136,6 @@ struct SettingsTests {
         settings.listensForSync = false
         settings.showsMusicSpeakers = true
         settings.showsRope = true
-        settings.letsSpiritsOut = false
         settings.hearsApps = true
         settings.hasSeenOpening = true
         settings.alignments = [SpeakerSet(speakers: ["a", "b"])]
@@ -145,7 +144,6 @@ struct SettingsTests {
         settings.appVolumes = ["Dia": 0.4]
         settings.mutedApps = ["Zoom"]
         settings.appRoutes = ["Dia": "a"]
-        settings.instantApps = ["Klack"]
         settings.hiddenApps = ["Music"]
         settings.kodamaVolumes = ["a": 0.3]
         settings.kodamaMutes = ["b"]
@@ -162,12 +160,10 @@ struct SettingsTests {
         settings.appVolumes = ["Hidden": 0.3, "Shown": 0.3]
         settings.mutedApps = ["Hidden", "Shown"]
         settings.appRoutes = ["Hidden": "klipsch", "Shown": "klipsch"]
-        settings.instantApps = ["Hidden", "Shown"]
         settings.tidyForLaunch()
         #expect(Set(settings.appVolumes.keys) == ["Shown"])
         #expect(settings.mutedApps == ["Shown"])
         #expect(Set(settings.appRoutes.keys) == ["Shown"])
-        #expect(settings.instantApps == ["Shown"])
     }
 
     @Test func changesAreWrittenOnceTheyHaveBeenStillForAMoment() async throws {

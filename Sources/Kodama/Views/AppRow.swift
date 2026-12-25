@@ -26,8 +26,8 @@ struct AppRow: View {
                         PlayingBars()
                     }
                 }
-                if let place {
-                    Text(place)
+                if let route = model.mixer.route(for: app) {
+                    Text("On \(model.store.settings.name(of: route))")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
@@ -47,7 +47,7 @@ struct AppRow: View {
         .animation(Design.animation(reducingMotion: reduceMotion), value: app.isPlaying)
         .panelRow(Self.id(app), highlight: $highlight)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel([app.name, app.isPlaying ? "playing" : "paused", place].compactMap(\.self).joined(separator: ", "))
+        .accessibilityLabel([app.name, app.isPlaying ? "playing" : "paused", model.mixer.route(for: app).map { "on \(model.store.settings.name(of: $0))" }].compactMap(\.self).joined(separator: ", "))
         .accessibilityValue(model.mixer.isMuted(app) ? "Muted" : Double(model.mixer.volume(for: app)).formatted(.percent.precision(.fractionLength(0))))
         .accessibilityAction { toggleMute() }
         .accessibilityAdjustableAction(adjust)
@@ -59,20 +59,8 @@ struct AppRow: View {
             Menu("Play Through") {
                 RouteMenu(model: model, app: app)
             }
-            if model.rooms.ownSpeakers != nil || model.mixer.isInstant(app) {
-                Toggle("Play Instantly", systemImage: "bolt", isOn: Binding(
-                    get: { model.mixer.isInstant(app) },
-                    set: { model.mixer.setInstant($0, for: app) }))
-            }
             Divider()
             Button("Hide App", systemImage: "eye.slash", action: hide)
-        }
-    }
-
-    /// Where the app plays, if not wherever the Mac does.
-    private var place: String? {
-        model.mixer.route(for: app).map { route in
-            model.mixer.isInstant(app) && route == model.rooms.ownSpeakers ? "Instantly on your Mac" : "On \(model.store.settings.name(of: route))"
         }
     }
 

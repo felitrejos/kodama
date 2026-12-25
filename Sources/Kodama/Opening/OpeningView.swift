@@ -55,7 +55,11 @@ struct OpeningView: View {
         let away = flight(of: actor, from: foot, unit: unit)
         var pose = actor.pose
         pose.warmth = opening.warmth.value
-        return StagedSpirit(actor: actor, pose: pose, unit: unit, hasShadow: !away.isFlying)
+        return Spirit(shape: actor.shape, unit: unit, pose: pose, height: away.isFlying ? 100 : actor.height)
+            .scaleEffect(x: 1 + actor.squash.value * 0.7, y: 1 - actor.squash.value, anchor: .bottom)
+            .rotationEffect(.radians(actor.lean.value * 0.12), anchor: .bottom)
+            .rotationEffect(.radians(actor.roll), anchor: UnitPoint(x: 0.5, y: 1 - actor.shape.height / (2 * actor.shape.ground * actor.shape.side)))
+            .offset(y: -actor.height * unit)
             .scaleEffect(scale * away.scale, anchor: .bottom)
             // The mist lies between you and what's far.
             .opacity(min((1 - actor.distance) * 4, 1))
@@ -146,22 +150,5 @@ struct OpeningView: View {
         .font(.system(size: 17, weight: .medium))
         .foregroundStyle(.white.opacity(0.9))
         .transition(.opacity)
-    }
-}
-
-/// A spirit as its actor holds itself: squashed, leaning, upside down or in the air.
-struct StagedSpirit: View {
-    let actor: StageActor
-    var look = Look()
-    let pose: SpiritPose
-    let unit: CGFloat
-    let hasShadow: Bool
-
-    var body: some View {
-        Spirit(shape: actor.shape, unit: unit, look: look, pose: pose, height: hasShadow ? actor.height : 100)
-            .scaleEffect(x: 1 + actor.squash.value * 0.7, y: 1 - actor.squash.value, anchor: .bottom)
-            .rotationEffect(.radians(actor.lean.value * 0.12), anchor: .bottom)
-            .rotationEffect(.radians(actor.roll), anchor: UnitPoint(x: 0.5, y: 1 - actor.shape.height / (2 * actor.shape.ground * actor.shape.side)))
-            .offset(y: -actor.height * unit)
     }
 }

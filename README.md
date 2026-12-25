@@ -40,17 +40,14 @@ spirit in a clearing: awake if it's playing, asleep if it isn't.
 - **Make each one yours.** Name a speaker and dress its spirit in Settings: five
   woods, five ropes, and an acorn cap or a little snow to wear.
 - **They're alive.** Spirits dance while music plays, right on the beat when
-  speakers play together. They peek in when their speaker connects, and drop in
-  with their levels when you change the volume. Their forest has morning light,
-  fireflies at night, and snow in December.
+  speakers play together. Their forest has morning light, fireflies at night,
+  and snow in December.
 - **They line up on their own.** Kodama listens to your music with your Mac's
   microphone and lines the speakers up. Click Align to do it right away, with a
   short chirp from each one. The button says In sync once they are.
 - **A volume for every app.** Turn an app down, mute it, or send it to other
   speakers, like a call on your AirPods. Hide the ones you never change; they
   wait at the end of the list.
-- **No delay where it matters.** Right-click a game or your keyboard sounds and
-  choose Play Instantly: they skip the wait for Bluetooth and play on your Mac.
 - **A volume for your monitor**, even on HDMI or DisplayPort, where macOS has
   none.
 - **Apple Music on your AirPlay speakers.** Turn it on in Settings, and your

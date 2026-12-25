@@ -240,52 +240,6 @@ struct Snapshots {
         window.close()
     }
 
-    @Test func peek() async throws {
-        for (output, look) in [(PreviewData.klipsch, Look(rope: .indigo, hat: .mushroom)), (PreviewData.airPods, Look()), (PreviewData.speakers, Look(wood: .birch, hat: .sprout))] {
-            let peek = Peek(id: output.uid, name: output.name, shape: output.spirit, menuBarHeight: 37, isStill: false)
-            let window = NSWindow(contentRect: NSRect(x: 200, y: 500, width: 364, height: peek.ceiling * peek.unit + 60), styleMask: .borderless, backing: .buffered, defer: false)
-            window.isReleasedWhenClosed = false
-            window.backgroundColor = NSColor(srgbRed: 0.36, green: 0.46, blue: 0.62, alpha: 1)
-            window.contentView = NSHostingView(rootView: PeekView(peek: peek, look: look, x: 140, icon: CGRect(x: 215, y: 10, width: 18, height: 18)))
-            window.orderFrontRegardless()
-            for frame in 0..<20 {
-                for _ in 0..<12 {
-                    peek.advance(by: 1 / 60)
-                }
-                try await Task.sleep(for: .milliseconds(120))
-                try capture(window, as: "peek-\(output.uid)-\(frame + 10)")
-            }
-            window.close()
-        }
-    }
-
-    @Test func chorus() async throws {
-        let cast = [(PreviewData.klipsch, 0.7), (PreviewData.airPods, 0.35), (PreviewData.speakers, 0.5), (PreviewData.airPodsMax, 0.9), (PreviewData.display, 0.2)]
-        let looks = Dictionary(uniqueKeysWithValues: cast.map { ($0.0.uid, Look(hat: .mushroom)) })
-        func levels(_ share: Double, isMuted: Bool = false) -> [Chorus.Level] {
-            cast.map { Chorus.Level(speaker: $0.0, volume: $0.1 * share, isMuted: isMuted) }
-        }
-        let chorus = Chorus(levels(1), menuBarHeight: 37, isStill: false)
-        let window = NSWindow(contentRect: NSRect(x: 200, y: 500, width: 5 * ChorusView.width + 2 * ChorusView.brim, height: ChorusView.height), styleMask: .borderless, backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
-        window.backgroundColor = NSColor(srgbRed: 0.36, green: 0.46, blue: 0.62, alpha: 1)
-        window.contentView = NSHostingView(rootView: ChorusView(chorus: chorus, looks: looks))
-        window.orderFrontRegardless()
-        for frame in 0..<20 {
-            if frame == 7 {
-                #expect(chorus.take(levels(0.6)))
-            } else if frame == 10 {
-                #expect(chorus.take(levels(0.6, isMuted: true)))
-            }
-            for _ in 0..<6 {
-                chorus.advance(by: 1 / 60)
-            }
-            try await Task.sleep(for: .milliseconds(120))
-            try capture(window, as: "chorus-\(frame + 10)")
-        }
-        window.close()
-    }
-
     @Test func walkthrough() async throws {
         for page in Walkthrough.Page.allCases {
             let card = GlassWindow(size: page.size, controls: .closable, content: Walkthrough(page: page, next: {}, openSettings: {}).environment(\.appearsActive, true))

@@ -130,11 +130,6 @@ final class Rooms {
         devices.listedOutputs.filter(isTicked)
     }
 
-    /// The Mac's own speakers, or headphones plugged into it while those are what plays.
-    var ownSpeakers: AudioDevice? {
-        (activeOutputs + devices.outputs).first { $0.transport == .builtIn }
-    }
-
     /// The speakers playing in sync, or nil while one speaker plays on its own.
     var outputsInSync: [AudioDevice]? {
         let active = activeOutputs
@@ -688,19 +683,6 @@ final class Rooms {
     }
 
     // MARK: - Volume keys
-
-    /// Told when you turn the sound up or down somewhere else than in Kodama.
-    var volumeTurned: () -> Void {
-        get { volumeKeys.turned }
-        set { volumeKeys.turned = newValue }
-    }
-
-    /// How loud each speaker that's playing is.
-    var levels: [Chorus.Level] {
-        activeOutputs.filter { !isWaiting($0) }.compactMap { output in
-            devices.volume(of: output).map { Chorus.Level(speaker: output, volume: Double($0), isMuted: isMuted(output)) }
-        }
-    }
 
     /// Notes the playing speakers' balance for the volume keys to keep.
     func rememberBalance() {
