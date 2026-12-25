@@ -2,6 +2,7 @@ import SwiftUI
 
 /// The clearing in the forest where the spirits stand.
 struct ClearingBackdrop: View {
+    var light = Art.Light.cool
     var warmth = 0.0
 
     var body: some View {
@@ -9,7 +10,7 @@ struct ClearingBackdrop: View {
             .overlay(alignment: .bottom) {
                 GeometryReader { geometry in
                     ZStack {
-                        picture(.cool, size: geometry.size)
+                        picture(light, size: geometry.size)
                         if warmth > 0 {
                             picture(.warm, size: geometry.size)
                                 .opacity(warmth)

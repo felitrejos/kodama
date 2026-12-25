@@ -76,7 +76,7 @@ struct SpeakerGathering: View {
             .animation(.easeOut(duration: 0.12), value: hovered)
         }
         .frame(height: Self.height)
-        .background { ClearingBackdrop() }
+        .background { LivingForest() }
         .environment(\.colorScheme, .dark)
         .clipShape(.rect(cornerRadius: 20))
         .overlay {

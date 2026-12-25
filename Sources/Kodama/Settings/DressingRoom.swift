@@ -76,7 +76,7 @@ struct DressingRoom: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
         }
         .frame(height: Self.height)
-        .background { ClearingBackdrop() }
+        .background { LivingForest() }
         .clipShape(.rect(cornerRadius: 20))
         .overlay {
             RoundedRectangle(cornerRadius: 20)

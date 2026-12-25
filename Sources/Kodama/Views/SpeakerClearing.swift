@@ -62,7 +62,7 @@ struct SpeakerClearing: View {
             .animation(.easeOut(duration: 0.12), value: highlight)
         }
         .frame(height: Self.height)
-        .background { ClearingBackdrop() }
+        .background { LivingForest() }
         .overlay(alignment: .topTrailing) {
             if model.alignment.isOffered {
                 AlignButton(model: model, highlight: $highlight)

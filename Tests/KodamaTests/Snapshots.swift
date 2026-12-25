@@ -49,12 +49,27 @@ struct Snapshots {
         try await shot("reduce-motion", PreviewData.model(), .light) { AnyView($0.environment(\._accessibilityReduceMotion, true)) }
     }
 
+    /// A summer's day at noon, whatever the clock says.
+    private static let noon = time(month: 6, hour: 12)
+
+    private static func time(month: Int, hour: Int) -> Date {
+        Calendar.current.date(from: DateComponents(year: 2026, month: month, day: 15, hour: hour))!
+    }
+
+    @Test func forest() async throws {
+        for month in [6, 12] {
+            for hour in [7, 12, 23] {
+                try await shot("forest-\(month)-\(hour)", PreviewData.model(), .dark, time: Self.time(month: month, hour: hour))
+            }
+        }
+    }
+
     @Test func settings() async throws {
         for scheme in [ColorScheme.light, .dark] {
             for pane in SettingsPane.allCases {
                 let model = PreviewData.model(kodamaOutputStatus: .installed, hiddenApps: ["Dia"])
                 model.store.settings.speakerNames["den"] = "Den Speaker"
-                let view = SettingsView(model: model, updates: NoUpdates(), playWelcome: {}, pane: pane).environment(\.appearsActive, true)
+                let view = SettingsView(model: model, updates: NoUpdates(), playWelcome: {}, pane: pane).environment(\.appearsActive, true).environment(\.forestTime, Self.noon)
                 let window = GlassWindow(size: SettingsView.size, content: view)
                 window.appearance = NSAppearance(named: scheme == .light ? .aqua : .darkAqua)
                 window.makeKeyAndOrderFront(nil)
@@ -77,7 +92,7 @@ struct Snapshots {
         for (name, remote) in [("open", PreviewData.music), ("closed", .closed)] as [(String, MusicRemote)] {
             let model = KodamaModel(previewOutputs: [PreviewData.speakers, PreviewData.klipsch], apps: [], settings: settings, defaultOutputID: PreviewData.speakers.id, music: remote)
             await model.music.look()
-            let view = SettingsView(model: model, updates: NoUpdates(), playWelcome: {}, pane: .speakers).environment(\.appearsActive, true)
+            let view = SettingsView(model: model, updates: NoUpdates(), playWelcome: {}, pane: .speakers).environment(\.appearsActive, true).environment(\.forestTime, Self.noon)
             let window = GlassWindow(size: SettingsView.size, content: view)
             window.appearance = NSAppearance(named: .darkAqua)
             window.makeKeyAndOrderFront(nil)
@@ -92,7 +107,7 @@ struct Snapshots {
         }
         for (name, id) in [("closed", nil), ("klipsch", "klipsch"), ("speakers", "speakers"), ("airpods", "airpods"), ("away", "away 1")] as [(String, String?)] {
             for scheme in [ColorScheme.light, .dark] {
-                let view = SettingsView(model: model, updates: NoUpdates(), playWelcome: {}, pane: .speakers, dressed: id).environment(\.appearsActive, true)
+                let view = SettingsView(model: model, updates: NoUpdates(), playWelcome: {}, pane: .speakers, dressed: id).environment(\.appearsActive, true).environment(\.forestTime, Self.noon)
                 let window = GlassWindow(size: SettingsView.size, content: view)
                 window.appearance = NSAppearance(named: scheme == .light ? .aqua : .darkAqua)
                 window.makeKeyAndOrderFront(nil)
@@ -109,7 +124,7 @@ struct Snapshots {
     @Test func swipingBack() async throws {
         let model = PreviewData.model()
         model.store.settings.looks = ["klipsch": Look(name: "Living Room", wood: .walnut, rope: .gold, hat: .acorn)]
-        let window = GlassWindow(size: SettingsView.size, content: SettingsView(model: model, updates: NoUpdates(), playWelcome: {}, pane: .speakers, dressed: "klipsch").environment(\.appearsActive, true))
+        let window = GlassWindow(size: SettingsView.size, content: SettingsView(model: model, updates: NoUpdates(), playWelcome: {}, pane: .speakers, dressed: "klipsch").environment(\.appearsActive, true).environment(\.forestTime, Self.noon))
         window.appearance = NSAppearance(named: .darkAqua)
         window.makeKeyAndOrderFront(nil)
         defer { window.close() }
@@ -131,7 +146,7 @@ struct Snapshots {
 
     @Test func playing() async throws {
         let play = Playground()
-        let window = GlassWindow(size: CGSize(width: 363, height: 168), content: SpeakerGathering(model: PreviewData.model(), lit: nil, light: { _ in }, play: play).environment(\.appearsActive, true))
+        let window = GlassWindow(size: CGSize(width: 363, height: 168), content: SpeakerGathering(model: PreviewData.model(), lit: nil, light: { _ in }, play: play).environment(\.appearsActive, true).environment(\.forestTime, Self.noon))
         window.makeKeyAndOrderFront(nil)
         defer { window.close() }
         try await Task.sleep(for: .milliseconds(600))
@@ -173,7 +188,7 @@ struct Snapshots {
         for (name, step) in steps {
             let status = UpdateStatus(step: step)
             status.progress = 0.62
-            let window = GlassWindow(size: step.size, controls: [], content: UpdateView(status: status).environment(\.appearsActive, true))
+            let window = GlassWindow(size: step.size, controls: [], content: UpdateView(status: status).environment(\.appearsActive, true).environment(\.forestTime, Self.noon))
             window.makeKeyAndOrderFront(nil)
             try await Task.sleep(for: .milliseconds(700))
             try capture(window, as: "update-\(name)")
@@ -300,10 +315,11 @@ struct Snapshots {
         func check() {}
     }
 
-    private func shot(_ name: String, _ model: KodamaModel, _ scheme: ColorScheme, keys: [Key] = [], environment: (AnyView) -> AnyView = { $0 }) async throws {
+    private func shot(_ name: String, _ model: KodamaModel, _ scheme: ColorScheme, keys: [Key] = [], time: Date = noon, environment: (AnyView) -> AnyView = { $0 }) async throws {
         let root = environment(AnyView(MenuContent(model: model)))
             .frame(width: Design.menuWidth)
             .environment(\.colorScheme, scheme)
+            .environment(\.forestTime, time)
             .tint(.blue)
         let host = NSHostingView(rootView: PanelView(height: Design.maxPanelHeight) { root })
         let window = Panel()

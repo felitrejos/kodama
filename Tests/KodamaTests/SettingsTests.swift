@@ -26,7 +26,10 @@ struct SettingsTests {
         #expect(settings.ticks == ["speakers"] && settings.looks == ["speakers": Look(name: "Desk")])
     }
 
-    @Test func everyLookHasItsPictures() {
+    @Test func everyLookAndLightHasItsPictures() {
+        for light in Art.Light.allCases {
+            #expect(Art.Picture.clearing(light, size: 1).url != nil, "\(light)")
+        }
         for shape in SpiritShape.allCases {
             let woods = Look.Wood.allCases.map { Art.Picture.wood($0, of: shape, size: 1) }
             let ropes = Look.Rope.allCases.map { Art.Picture.rope($0, around: shape, size: 1) }

@@ -39,6 +39,9 @@ spirit in a clearing: awake if it's playing, asleep if it isn't.
   desk speakers are playing.
 - **Make each one yours.** Name a speaker and dress its spirit in Settings: five
   woods, five ropes, and an acorn cap or a little snow to wear.
+- **They're alive.** Spirits dance to the beat of your music, peek in when their
+  speaker connects, and drop in with their levels when you change the volume.
+  Their forest has morning light, fireflies at night, and snow in December.
 - **They line up on their own.** Kodama listens to your music with your Mac's
   microphone and lines the speakers up. Click Align to do it right away, with a
   short chirp from each one. The button says In sync once they are.

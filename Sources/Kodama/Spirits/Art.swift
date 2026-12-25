@@ -4,8 +4,9 @@ import SwiftUI
 /// Kodama's pictures, read once at the size they're shown at.
 @MainActor
 enum Art {
-    enum Light: String {
-        case cool, warm
+    enum Light: String, CaseIterable {
+        case cool, warm, morning, night, snow
+        case snowMorning = "snow-morning", snowNight = "snow-night"
     }
 
     /// How much wider the pictures of what spirits wear are than the spirit's own.
