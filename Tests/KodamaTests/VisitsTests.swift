@@ -158,6 +158,41 @@ struct VisitsTests {
         visits.leave()
     }
 
+    @Test(arguments: [10, 30, 120], [-1, 1])
+    func aSliderPullsNoFurtherThanTheKeys(readings: Int, direction: Float) {
+        func level(_ volume: Float) -> [Chorus.Level] {
+            [Chorus.Level(speaker: PreviewData.speakers, volume: Double(volume), isMuted: false)]
+        }
+        let chorus = Chorus(level(0.5), menuBarHeight: 37, isStill: false)
+        play(chorus, 1)
+        let rest = chorus.singers[0].depth
+        var pull = 0.0
+        for reading in 1...readings / 2 {
+            _ = chorus.take(level(0.5 + direction * 0.25 * Float(reading) / Float(readings / 2)))
+            for _ in 0..<4 {
+                chorus.advance(by: 1 / Double(readings) / 4)
+                pull = max(pull, abs(chorus.singers[0].depth - rest))
+            }
+        }
+        #expect(pull > 1 && pull < 10, "\(pull) pt")
+    }
+
+    /// Opening the panel reads the level again, in case a turn of the volume was missed.
+    @Test func theSpiritsStayInAsThePanelOpens() throws {
+        let model = KodamaModel(previewOutputs: [PreviewData.speakers], apps: [], settings: KodamaSettings(), defaultOutputID: PreviewData.speakers.id)
+        model.rooms.rememberBalance()
+        let menuBar = MenuBarController(model: model) {}
+        var wasOpen: [Bool] = []
+        model.rooms.volumeTurned = { wasOpen.append(menuBar.isOpen) }
+        model.devices.note(volume: 0.9, muted: nil, of: PreviewData.speakers.id)
+        let buttons = NSApp.windows.compactMap { $0.contentView?.firstButton(labeled: "Kodama") }
+        let button = try #require(buttons.first)
+        button.sendAction(button.action, to: button.target)
+        #expect(wasOpen == [true])
+        button.sendAction(button.action, to: button.target)
+        #expect(!menuBar.isOpen)
+    }
+
     @Test func onlySpeakersThatPlayShowTheirLevel() {
         let model = PreviewData.model(ticks: ["speakers", "klipsch"], kodamaOutputStatus: .installed)
         #expect(model.rooms.levels.count == 2)
@@ -219,5 +254,14 @@ struct VisitsTests {
         for _ in 0..<Int(seconds * 60) {
             peek.advance(by: 1 / 60)
         }
+    }
+}
+
+private extension NSView {
+    func firstButton(labeled label: String) -> NSStatusBarButton? {
+        if let button = self as? NSStatusBarButton, button.accessibilityLabel() == label {
+            return button
+        }
+        return subviews.compactMap { $0.firstButton(labeled: label) }.first
     }
 }

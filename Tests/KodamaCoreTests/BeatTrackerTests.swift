@@ -26,16 +26,17 @@ struct BeatTrackerTests {
         #expect(abs(remainder(log2(period * second / 60), 1)) < 0.02, "\(60 / period) a minute")
     }
 
-    @Test func itKeepsCountingASongTheSameWay() throws {
+    /// Kicks off the beat, which sound a little like other tempos, and twice or half as fast.
+    @Test(arguments: [70.0, 142]) func itKeepsCountingASongTheSameWay(beatsPerMinute: Double) {
         var tracker = BeatTracker(sampleRate: Self.sampleRate)
-        let song = drums(period: 60 / 174, seconds: 24)
-        let pieces = stride(from: 0, to: 24.0, by: 1).map { Array(song[Int($0 * Self.sampleRate)..<Int(($0 + 1) * Self.sampleRate)]) }
+        let song = funk(beatsPerMinute: beatsPerMinute, seconds: 30)
         var counts: [Double] = []
-        for (second, piece) in pieces.enumerated() {
-            tracker.hear(piece, at: Double(second))
+        for second in 0..<30 {
+            tracker.hear(Array(song[second * Int(Self.sampleRate)..<(second + 1) * Int(Self.sampleRate)]), at: Double(second))
             counts += tracker.beat.map { [$0.period] } ?? []
         }
-        #expect(counts.count > 15 && counts.max()! - counts.min()! < 0.01)
+        #expect(counts.count > 20)
+        #expect(zip(counts, counts.dropFirst()).allSatisfy { abs($0 / $1 - 1) < 0.05 }, "\(counts.map { Int(60 / $0) })")
     }
 
     @Test func noiseSilenceAndAHeldNoteHaveNoBeat() {
@@ -81,6 +82,26 @@ struct BeatTrackerTests {
             let hat = 0.08 * exp(-sinceHat * 60) * dice.roll()
             return Float(chord + kick + snare + hat)
         }
+    }
+
+    /// Sixteen steps to a bar: kicks on and off the beat, a snare on 4 and 12, and a hat on
+    /// every other step, none played quite the same twice.
+    private func funk(beatsPerMinute: Double, seconds: Double) -> [Float] {
+        var dice = Dice()
+        var song = [Float](repeating: 0, count: Int(seconds * Self.sampleRate))
+        let step = 15 / beatsPerMinute
+        for index in 0..<Int(seconds / step) {
+            let start = Int(max(Double(index) * step + 0.008 * dice.roll(), 0) * Self.sampleRate)
+            let loudness = 1 + 0.16 * dice.roll()
+            for frame in start..<min(start + Int(0.25 * Self.sampleRate), song.count) {
+                let since = Double(frame - start) / Self.sampleRate
+                let kick = [0, 3, 6, 10].contains(index % 16) ? 0.6 * exp(-since * 18) * sin(2 * .pi * 60 * since) : 0
+                let snare = [4, 12].contains(index % 16) ? 0.25 * exp(-since * 25) * dice.roll() : 0
+                let hat = index % 2 == 0 ? 0.08 * exp(-since * 60) * dice.roll() : 0
+                song[frame] += Float(loudness * (kick + snare + hat))
+            }
+        }
+        return song
     }
 
     /// The same noise every time, -1 to 1.

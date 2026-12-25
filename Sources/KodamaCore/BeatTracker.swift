@@ -119,7 +119,7 @@ public struct BeatTracker {
             return (likeness(after: lag) + likeness(after: 2 * lag) + likeness(after: 4 * lag)) / 3
         }
         /// The beat most like the music, leaning towards one `width` octaves around `expected`.
-        func best(around expected: Double, width: Double) -> (period: Double, likeness: Float) {
+        func best(around expected: Double, width: Double) -> (period: Double, likeness: Float, strength: Float) {
             func strength(of period: Double) -> Float {
                 likeness(of: period) * Float(exp(-0.5 * pow(log2(period / expected) / width, 2)))
             }
@@ -128,7 +128,7 @@ public struct BeatTracker {
             }
             let coarse = strongest(stride(from: Self.periods.lowerBound, through: Self.periods.upperBound, by: 0.004))
             let period = strongest(stride(from: coarse - 0.005, through: coarse + 0.005, by: 0.0005))
-            return (period, likeness(of: period))
+            return (period, likeness(of: period), strength(of: period))
         }
         let fresh = best(around: Self.favourite, width: 0.9)
         var kept = beat.map { best(around: $0.period, width: 0.3) }
@@ -136,7 +136,7 @@ public struct BeatTracker {
             kept = nil
         }
         let isNew = kept.map { !isSameBeat(fresh.period, $0.period) && fresh.likeness > $0.likeness * Self.confidence.changing } ?? true
-        guard let period = isNew && fresh.likeness > Self.confidence.finding ? fresh.period : kept?.period else {
+        guard let period = isNew && fresh.strength > Self.confidence.finding ? fresh.period : kept?.period else {
             return nil
         }
         return Beat(period: period, time: end - age(ofLastBeat: period, in: smooth) * Self.step)

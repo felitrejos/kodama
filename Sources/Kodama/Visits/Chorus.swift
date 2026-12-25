@@ -85,7 +85,8 @@ final class Chorus {
             singers[index].isMuted = level.isMuted
             if !isStill, time > Self.stagger * Double(index) {
                 comeOut(index)
-                singers[index].spirit.tug(step > 0 ? -1.2 : 1.2)
+                // As far for a slider's many small steps as for one press of a key.
+                singers[index].spirit.tug(step == 0 ? 1.2 : -19 * Double(step))
             }
         }
         return true
