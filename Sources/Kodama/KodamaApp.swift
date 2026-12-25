@@ -70,10 +70,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func letSpiritsOut(from menuBar: MenuBarController) {
-        let visits = Visits(store: model.store, devices: model.devices, menuBar: menuBar)
+        let visits = Visits(store: model.store, devices: model.devices, rooms: model.rooms, menuBar: menuBar)
         visits.isTaken = { [weak self, weak menuBar] in menuBar?.isOpen == true || self?.stage != nil || self?.guide != nil }
         menuBar.opens = { [weak visits] in visits?.leave() }
         model.outputsChanged = { [weak visits] in visits?.outputsChanged() }
+        model.rooms.volumeTurned = { [weak visits] in visits?.volumeTurned() }
         self.visits = visits
     }
 

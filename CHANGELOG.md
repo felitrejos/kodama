@@ -5,7 +5,9 @@ What changed in each version of Kodama.
 ## Unreleased
 
 - When a speaker connects, its spirit peeks in from the top of the screen and hops into the
-  menu bar. Turn this off in Settings, General, with Let spirits out.
+  menu bar. The ones
+  playing drop in with their levels when you change the volume. Let spirits out, in Settings,
+  General, turns both off.
 - The spirits dance to the beat of what's playing. When there's no beat to find, they keep
   their own slow rhythm.
 - Play Instantly, in an app's right-click menu, is for games and keyboard sounds, which can't

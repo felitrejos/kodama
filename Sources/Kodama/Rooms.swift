@@ -684,6 +684,19 @@ final class Rooms {
 
     // MARK: - Volume keys
 
+    /// Told when you turn the sound up or down somewhere else than in Kodama.
+    var volumeTurned: () -> Void {
+        get { volumeKeys.turned }
+        set { volumeKeys.turned = newValue }
+    }
+
+    /// How loud each speaker that's playing is.
+    var levels: [Chorus.Level] {
+        activeOutputs.compactMap { output in
+            devices.volume(of: output).map { Chorus.Level(speaker: output, volume: Double($0), isMuted: isMuted(output)) }
+        }
+    }
+
     /// Notes the playing speakers' balance for the volume keys to keep.
     func rememberBalance() {
         volumeKeys.remember(activeOutputs)

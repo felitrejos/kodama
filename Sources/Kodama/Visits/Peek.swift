@@ -31,7 +31,7 @@ final class Peek {
     private static let headroom = 0.8
     private static let flightTime = 0.5
     /// How tall a spirit is, in points.
-    private static let height = 108.0
+    static let height = 108.0
 
     /// - Parameters:
     ///   - menuBarHeight: How far the menu bar covers the top of the screen, in points.

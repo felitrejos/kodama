@@ -115,6 +115,11 @@ struct StageActor: Identifiable {
         reach.target = -0.2
     }
 
+    /// Pulls on it while it hangs, down or up.
+    mutating func tug(_ speed: Double) {
+        reach.velocity += speed
+    }
+
     /// Falls from the edge, turning upright on the way.
     mutating func letGo() {
         ceiling = nil

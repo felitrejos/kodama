@@ -6,9 +6,11 @@ import SwiftUI
 final class Visits {
     private let store: SettingsStore
     private let devices: Devices
+    private let rooms: Rooms
     private let menuBar: MenuBarController
     private var returns: Returns
     private var waiting: [AudioDevice] = []
+    private var chorus: Chorus?
     private var window: NSWindow?
     private var frames: FrameLoop?
     private var wakeObserver: NSObjectProtocol?
@@ -18,10 +20,13 @@ final class Visits {
     /// How far from the icon a spirit hangs, and the room it needs to its sides.
     private static let reach: CGFloat = 84
     private static let room: CGFloat = 140
+    /// What macOS shows of the volume takes this much of the screen's top right corner.
+    private static let volumeDisplayWidth: CGFloat = 320
 
-    init(store: SettingsStore, devices: Devices, menuBar: MenuBarController) {
+    init(store: SettingsStore, devices: Devices, rooms: Rooms, menuBar: MenuBarController) {
         self.store = store
         self.devices = devices
+        self.rooms = rooms
         self.menuBar = menuBar
         returns = Returns(here: Set(devices.outputs.map(\.uid)))
         wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
@@ -40,6 +45,40 @@ final class Visits {
         }
         waiting += devices.visitors.filter { arrived.contains($0.uid) }
         greetNext()
+    }
+
+    /// You turned the sound up or down.
+    func volumeTurned() {
+        let levels = rooms.levels
+        guard store.settings.letsSpiritsOut, !isTaken(), chorus?.take(levels) != true else {
+            return
+        }
+        if chorus != nil {
+            end()
+        }
+        guard window == nil, let screen = menuBar.screen, let icon = menuBar.iconFrame else {
+            return
+        }
+        let width = ChorusView.width
+        let right = min(icon.midX + width / 2, screen.frame.maxX - Self.volumeDisplayWidth)
+        let shown = levels.prefix(Int((right - screen.frame.minX) / width))
+        guard !shown.isEmpty else {
+            return
+        }
+        let chorus = Chorus(
+            Array(shown), menuBarHeight: screen.frame.maxY - screen.visibleFrame.maxY,
+            isStill: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+        let frame = NSRect(
+            x: right - width * CGFloat(shown.count), y: screen.frame.maxY - ChorusView.height, width: width * CGFloat(shown.count), height: ChorusView.height)
+        let looks = Dictionary(uniqueKeysWithValues: shown.map { ($0.speaker.uid, store.settings.look(of: $0.speaker.uid)) })
+        show(ChorusView(chorus: chorus, looks: looks), in: frame) { [weak self] elapsed in
+            chorus.advance(by: elapsed)
+            if chorus.isOver {
+                self?.end()
+                self?.greetNext()
+            }
+        }
+        self.chorus = chorus
     }
 
     /// Clears the desktop at once.
@@ -99,6 +138,7 @@ final class Visits {
     }
 
     private func end() {
+        chorus = nil
         frames?.stop()
         frames = nil
         window?.contentView = nil
