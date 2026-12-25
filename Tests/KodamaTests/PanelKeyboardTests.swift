@@ -8,30 +8,17 @@ import Testing
 struct PanelKeyboardTests {
     private let speakers = PreviewData.speakers
 
-    @Test func downThenRightTurnsTheFirstSpeakerUp() async throws {
+    @Test func theKeysTurnTheFirstSpeakerUpAndSendItToSleep() async throws {
         let model = PreviewData.model()
         let panel = try await show(model)
         defer { panel.orderOut(nil) }
+        try panel.press(.return)
+        #expect(model.rooms.isTicked(speakers), "Nothing is highlighted yet")
         try panel.press(.down)
         try panel.press(.right)
         #expect(try abs(#require(model.rooms.volume(for: speakers)) - 0.65) < 0.0001)
-    }
-
-    @Test func returnTakesTheHighlightedSpeakersTickOff() async throws {
-        let model = PreviewData.model()
-        let panel = try await show(model)
-        defer { panel.orderOut(nil) }
-        try panel.press(.down)
         try panel.press(.return)
         #expect(!model.rooms.isTicked(speakers))
-    }
-
-    @Test func returnWithNothingHighlightedDoesNothing() async throws {
-        let model = PreviewData.model()
-        let panel = try await show(model)
-        defer { panel.orderOut(nil) }
-        try panel.press(.return)
-        #expect(model.rooms.isTicked(speakers))
     }
 
     @Test func aHiddenAppComesBackFromTheEndOfTheAppsList() async throws {
@@ -73,7 +60,7 @@ struct PanelKeyboardTests {
         #expect(model.mixer.isMuted(dia))
     }
 
-    @Test func escapeInAppsGoesBackToTheSpeakers() async throws {
+    @Test func escapeInAppsGoesBackToTheSpeakersAndThenCloses() async throws {
         let model = PreviewData.model()
         var closed = false
         let panel = try await show(model)
@@ -91,13 +78,6 @@ struct PanelKeyboardTests {
             try panel.press(key)
         }
         #expect(!model.rooms.isTicked(speakers))
-    }
-
-    @Test func escapeCloses() async throws {
-        var closed = false
-        let panel = try await show(PreviewData.model())
-        panel.closes = { closed = true }
-        defer { panel.orderOut(nil) }
         try panel.press(.escape)
         #expect(closed)
     }

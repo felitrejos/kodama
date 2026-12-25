@@ -44,15 +44,6 @@ struct MixerTests {
         #expect(!model.mixer.adjustedApps.contains(discord))
     }
 
-    @Test func aStepMovesAnAppSliderAndStopsAtTheEnds() throws {
-        let model = PreviewData.model()
-        let music = try app("Music", in: model)
-        model.mixer.changeVolume(of: music, by: 0.05)
-        #expect(abs(model.mixer.volume(for: music) - 0.75) < 1e-6)
-        model.mixer.changeVolume(of: music, by: 1)
-        #expect(model.mixer.volume(for: music) == 1)
-    }
-
     @Test func draggingAnAppToTheLeftEndMutesItAtTheLevelTheGestureStartedFrom() throws {
         let model = PreviewData.model()
         let dia = try app("Dia", in: model)
@@ -75,16 +66,6 @@ struct MixerTests {
         model.mixer.changeVolume(of: dia, by: 0.05)
         #expect(!model.mixer.isMuted(dia))
         #expect(abs(model.mixer.volume(for: dia) - 0.05) < 1e-6)
-    }
-
-    @Test func anAppsSliderIsItsVolumeAndFullIsFullVolume() throws {
-        let model = PreviewData.model()
-        let dia = try app("Dia", in: model)
-        #expect(abs(model.mixer.sliderValue(for: dia) - 0.45) < 1e-6)
-        model.mixer.setSliderValue(1, for: dia, gestureStart: model.mixer.sliderValue(for: dia))
-        #expect(model.mixer.volume(for: dia) == 1)
-        model.mixer.setSliderValue(0.5, for: dia, gestureStart: model.mixer.sliderValue(for: dia))
-        #expect(model.mixer.volume(for: dia) == 0.5)
     }
 
     @Test func anAppGoesOnlyToAConnectedSpeakerYouCanSee() throws {

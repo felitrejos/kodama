@@ -49,6 +49,10 @@ targets:
     type: library.static
     platform: macOS
     sources: [Sources/KodamaCore]
+    settings:
+      configs:
+        # Lining music up takes a minute of tests without it.
+        Debug: {SWIFT_OPTIMIZATION_LEVEL: -O}
   KodamaDriver:
     type: bundle
     platform: macOS
@@ -77,6 +81,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.felipetrejos.kodo.coretests
         GENERATE_INFOPLIST_FILE: YES
+      configs:
+        Debug: {SWIFT_OPTIMIZATION_LEVEL: -O}
   KodamaTests:
     type: bundle.unit-test
     platform: macOS

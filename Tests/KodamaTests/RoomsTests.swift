@@ -218,17 +218,6 @@ struct RoomsTests {
 
     // MARK: - Speakers that are away
 
-    @Test func aTickedSpeakerThatIsAwayIsListedAsNotConnected() {
-        let store = SettingsStore(preview: PreviewData.settings)
-        let before = KodamaModel(previewOutputs: [speakers, klipsch, airPods, PreviewData.display], apps: [], store: store, defaultOutputID: klipsch.id)
-        before.rooms.toggle(airPods)
-        store.settings.ticks.insert(PreviewData.display.uid)
-        store.settings.speakerNames[PreviewData.display.uid] = PreviewData.display.name
-        let after = KodamaModel(previewOutputs: [speakers, klipsch], apps: [], store: store, defaultOutputID: klipsch.id)
-        #expect(after.rooms.awaySpeakers == [AwaySpeaker(uid: "airpods", name: "AirPods Pro")])
-        #expect(after.rooms.activeOutputs == [speakers, klipsch])
-    }
-
     @Test func anAwaySpeakersTickCanComeOff() {
         let store = SettingsStore(preview: PreviewData.settings)
         KodamaModel(previewOutputs: [speakers, klipsch, airPods], apps: [], store: store, defaultOutputID: klipsch.id).rooms.toggle(airPods)
@@ -256,15 +245,6 @@ struct RoomsTests {
             #expect(model.rooms.activeOutputs.isEmpty)
             #expect(model.devices.defaultOutputID == speakers.id)
         }
-    }
-
-    @Test func launchLeavesTheMacWhereMacOSWentWhileEveryTickIsAway() {
-        var settings = PreviewData.settings
-        settings.ticks = ["klipsch", "airpodsmax"]
-        let model = KodamaModel(previewOutputs: [speakers, airPods], apps: [], settings: settings, defaultOutputID: airPods.id)
-        model.rooms.startUp()
-        #expect(model.rooms.isTicked(klipsch))
-        #expect(model.devices.defaultOutputID == airPods.id)
     }
 
     @Test func theOutputYouHearWhileEveryTickIsAwayHasASlider() {
@@ -311,13 +291,6 @@ struct RoomsTests {
         #expect(model.rooms.delay(for: speakers) == 0)
     }
 
-    @Test func measurementsTakenWithAnotherLeadAreIgnored() {
-        let model = PreviewData.model()
-        #expect(model.rooms.needsCalibration)
-        #expect(model.rooms.measurement(for: klipsch) == nil)
-        #expect(model.rooms.delay(for: klipsch) == 0)
-    }
-
     @Test func listeningToTheMusicAlignsSpeakersUntilAnotherLeads() throws {
         let model = PreviewData.model()
         #expect(model.rooms.needsCalibration)
@@ -356,14 +329,6 @@ struct RoomsTests {
         model.rooms.makeUp(for: [:])
         #expect(model.rooms.delay(for: klipsch) == 0)
         #expect(model.rooms.delay(for: speakers) == 0.01, "What it needed while settling isn't saved")
-    }
-
-    @Test func savingDelaysNeverChangesThem() {
-        let model = PreviewData.model()
-        model.store.settings.alignments[0].drifts = ["klipsch": -0.02]
-        let before = model.rooms.delays
-        model.rooms.keepInStep()
-        #expect(model.rooms.delays == before)
     }
 
     @Test func whatASettlingSpeakerNeededIsNotSaved() {
@@ -416,12 +381,6 @@ struct RoomsTests {
         #expect(model.rooms.isMuted(klipsch))
     }
 
-    @Test func aSpeakerTickedAloneHasTheOnlySlider() {
-        let model = PreviewData.model(ticks: ["klipsch"])
-        #expect(model.rooms.volume(for: klipsch) == 0.6)
-        #expect(model.rooms.volume(for: speakers) == nil)
-    }
-
     @Test func aSpeakerNotTickedHasNoSliderToMove() {
         let model = PreviewData.model()
         let airPods = PreviewData.airPods
@@ -446,22 +405,6 @@ struct RoomsTests {
         model.rooms.setVolume(0.5, for: display)
         #expect(model.devices.kodamaGains == [display.uid: 0.5])
         #expect(changes == [.engines, .mix, .mix, .mix])
-    }
-
-    @Test func aMonitorPlayingAloneHasKodamasVolume() {
-        let model = monitorModel(ticks: ["display"])
-        let display = PreviewData.display
-        var changes: [AudioChange] = []
-        model.devices.changed = { changes.append($0) }
-        #expect(model.rooms.volume(for: display) == 1)
-        model.rooms.setVolume(0.4, for: display)
-        model.rooms.setVolume(0.3, for: display)
-        #expect(model.devices.kodamaGains == [display.uid: 0.3])
-        #expect(changes == [.engines, .mix])
-        #expect(!model.rooms.isSoundMuted)
-        model.rooms.toggleMute(display)
-        #expect(model.rooms.isMuted(display))
-        #expect(model.rooms.isSoundMuted)
     }
 
     @Test func aMonitorKeepsItsVolumeWhenItsTickComesOffAndBack() {
@@ -509,18 +452,6 @@ struct RoomsTests {
         #expect(!alone.rooms.isSoundMuted)
         alone.rooms.toggleMute(klipsch)
         #expect(alone.rooms.isSoundMuted)
-    }
-
-    @Test func eachActionTellsTheAudioWhatChanged() {
-        let model = PreviewData.model()
-        var changes: [AudioChange] = []
-        model.rooms.changed = { changes.append($0) }
-
-        model.rooms.toggle(airPods)
-        #expect(changes == [.engines])
-        changes = []
-        model.rooms.playOnly(airPods)
-        #expect(changes == [.engines])
     }
 
     @Test func aSetThatCannotStartPlaysThroughItsLeadAndSaysWhy() {

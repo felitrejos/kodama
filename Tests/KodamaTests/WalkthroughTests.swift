@@ -18,12 +18,8 @@ struct WalkthroughTests {
         tour.stop()
     }
 
-    @Test func wakesASpeaker() async throws {
-        try await play(.speakers) { $0.rooms.playingSet == ["laptop", "shelf", "buds"] }
-    }
-
-    @Test func turnsASpeakerDown() async throws {
-        try await play(.speakers) { model in model.devices.outputs.contains { $0.uid == "shelf" && model.rooms.volume(for: $0) == 0.25 } }
+    @Test func wakesASpeakerAndTurnsItDown() async throws {
+        try await play(.speakers) { model in model.devices.outputs.contains { $0.uid == "shelf" && model.rooms.isTicked($0) && model.rooms.volume(for: $0) == 0.25 } }
     }
 
     @Test func hidesASpeaker() async throws {

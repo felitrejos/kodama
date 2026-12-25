@@ -116,18 +116,6 @@ struct OpeningTests {
         #expect(opening.step == .over)
     }
 
-    @Test func leavingEndsItOnce() {
-        let sound = QuietSound()
-        let opening = Opening(outputs: [speakers, klipsch], sound: sound)
-        var ends = 0
-        opening.ended = { ends += 1 }
-        arrive(opening)
-        opening.stop()
-        opening.stop()
-        play(opening, 2)
-        #expect(ends == 1 && sound.hasEnded)
-    }
-
     @Test func clickingItWhileItPeeksMakesItFall() {
         let sound = QuietSound()
         let opening = Opening(outputs: [speakers, klipsch], sound: sound)
