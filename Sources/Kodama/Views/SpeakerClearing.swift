@@ -24,7 +24,7 @@ struct SpeakerClearing: View {
             let outputs = model.devices.listedOutputs
             let musicSpeakers = model.music.speakers
             let shapes = outputs.map(\.spirit) + musicSpeakers.map(\.spirit)
-            let names = outputs.map(\.name) + musicSpeakers.map(\.name)
+            let names = outputs.map(model.store.settings.name(of:)) + musicSpeakers.map { model.store.settings.name(of: $0.id, onMac: $0.name) }
             let ids = outputs.map(SpeakerRow.id) + musicSpeakers.map(MusicSpeakerRow.id)
             let row = SpiritRow(shapes, width: geometry.size.width - 2 * Self.inset, unit: Self.unit)
             ZStack(alignment: .topLeading) {
@@ -91,7 +91,7 @@ struct SpeakerClearing: View {
     /// Spirits look at the one being timed, else at the pointer.
     private func target(for shape: SpiritShape, foot: CGPoint, unit: CGFloat, others: [AudioDevice], row: SpiritRow) -> CGPoint? {
         let eyes = CGPoint(x: foot.x, y: foot.y - (shape.ground - shape.eyeLine) * shape.side * unit)
-        if let timed = model.alignment.calibration?.output, let index = others.firstIndex(where: { $0.name == timed }) {
+        if let timed = model.alignment.calibration?.output, let index = others.firstIndex(of: timed) {
             let center = Self.inset + row.centers[index]
             return center == foot.x ? nil : CGPoint(x: center - eyes.x, y: 0)
         }
@@ -120,7 +120,7 @@ private struct SpeakerSpirit: View {
 
     var body: some View {
         Sway(isMoving: isActive && !isWaiting && isMusicPlaying && !reduceMotion, lag: [.aligned, .inStep].contains(model.alignment.status) ? 0 : lag) {
-            LivingSpirit(shape: output.spirit, unit: unit, isAwake: isActive && !isWaiting, target: target, knocks: knocks)
+            LivingSpirit(shape: output.spirit, unit: unit, look: model.store.settings.look(of: output.uid), isAwake: isActive && !isWaiting, target: target, knocks: knocks)
         }
         .contentShape(.rect)
         .toured(Tour.spirit(output))
@@ -162,7 +162,8 @@ private struct SpeakerSpirit: View {
     }
 
     private var accessibilityLabel: String {
-        SpeakerNote(model: model, output: output).map { "\(output.name), \($0.text)" } ?? output.name
+        let name = model.store.settings.name(of: output)
+        return SpeakerNote(model: model, output: output).map { "\(name), \($0.text)" } ?? name
     }
 
     private var volumeDescription: String {

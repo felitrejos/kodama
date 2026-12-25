@@ -10,7 +10,8 @@ import Observation
 @Observable
 final class Alignment {
     struct CalibrationProgress: Equatable {
-        var output: String
+        /// The speaker being timed, once it starts.
+        var output: AudioDevice?
         var fraction: Double
     }
 
@@ -270,11 +271,11 @@ final class Alignment {
 
         let speakers = rooms.playingSet
         let calibrator = Calibrator(engine: engine, microphone: microphone)
-        calibration = CalibrationProgress(output: "", fraction: 0)
+        calibration = CalibrationProgress(fraction: 0)
         defer { calibration = nil }
         do {
             let outcome = try await calibrator.measure { [weak self] output, fraction in
-                self?.calibration = CalibrationProgress(output: output.name, fraction: fraction)
+                self?.calibration = CalibrationProgress(output: output, fraction: fraction)
             }
             guard rooms.playingSet == speakers else {
                 return
@@ -297,7 +298,7 @@ final class Alignment {
     }
 
     private func calibrationProblem(_ outcome: CalibrationOutcome, outputs: [AudioDevice]) -> String? {
-        let names = { (uids: [String]) in outputs.filter { uids.contains($0.uid) }.map(\.name).formatted(.list(type: .and)) }
+        let names = { (uids: [String]) in outputs.filter { uids.contains($0.uid) }.map(self.store.settings.name(of:)).formatted(.list(type: .and)) }
         if !outcome.unsteady.isEmpty {
             return "\(names(outcome.unsteady)) gave a different answer each time, so it stays roughly in step for now. Move it or the Mac a little closer and align again."
         }

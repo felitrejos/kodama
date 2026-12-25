@@ -96,6 +96,18 @@ struct MusicSpeakersTests {
         let music = musicSpeakers(FakeMusic())
         await music.look()
         #expect(music.speakers.map(\.name) == ["Bedroom", "Living room"])
+        #expect(music.speakers.map(\.symbolName) == ["homepod.fill", "tv"])
+        #expect(!music.isWaitingForMusic)
+    }
+
+    @Test func settingsListsThemByTheNameYouGaveThem() async throws {
+        var settings = KodamaSettings()
+        settings.showsMusicSpeakers = true
+        let model = KodamaModel(previewOutputs: [PreviewData.speakers], apps: [], settings: settings, defaultOutputID: nil, music: PreviewData.music)
+        await model.music.look()
+        let bedroom = try #require(model.music.speakers.first { $0.name == "Bedroom" })
+        model.store.settings.looks[bedroom.id] = Look(name: "Mine")
+        #expect(model.knownSpeakers.first { $0.id == bedroom.id }?.name == "Mine")
     }
 
     @Test func asksNothingWhileOffOrWhileMusicIsClosed() async {
@@ -104,6 +116,7 @@ struct MusicSpeakersTests {
             let music = musicSpeakers(fake, isOn: isOn, isRunning: isRunning)
             await music.look()
             #expect(await fake.looks == 0)
+            #expect(music.isWaitingForMusic == isOn)
         }
     }
 

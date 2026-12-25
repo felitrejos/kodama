@@ -6,6 +6,17 @@ final class GlassWindow: NSWindow {
     /// What AppKit asks for its corners.
     @objc func _cornerRadius() -> CGFloat { 24 }
 
+    let swipes = SwipeInput()
+
+    override func sendEvent(_ event: NSEvent) {
+        guard event.type == .scrollWheel, let follow = swipes.follow else {
+            return super.sendEvent(event)
+        }
+        for event in follow(event) {
+            super.sendEvent(event)
+        }
+    }
+
     init(size: CGSize, controls: StyleMask = [.closable, .miniaturizable], content: some View) {
         let area = NSRect(origin: .zero, size: size)
         super.init(contentRect: area, styleMask: controls.union([.titled, .fullSizeContentView]), backing: .buffered, defer: true)
@@ -20,7 +31,7 @@ final class GlassWindow: NSWindow {
         backdrop.material = .menu
         backdrop.blendingMode = .behindWindow
         backdrop.state = .followsWindowActiveState
-        let host = NSHostingView(rootView: content.background(SettingsColor.window))
+        let host = NSHostingView(rootView: content.background(SettingsColor.window).environment(\.swipeInput, swipes))
         host.frame = area
         host.safeAreaRegions = []
         host.sizingOptions = []

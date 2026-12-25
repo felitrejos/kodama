@@ -29,6 +29,9 @@ struct KodamaSettings: Codable, Equatable {
     /// Speakers you hid from the menu.
     var hiddenOutputs: Set<String> = []
 
+    /// How you dressed each speaker's spirit, by the speaker's UID or its ID in Apple Music.
+    var looks: [String: Look] = [:]
+
     /// Per-app volume and mute, keyed by bundle ID. Muted apps keep their volume for later.
     var appVolumes: [String: Float] = [:]
     var mutedApps: Set<String> = []
@@ -50,7 +53,7 @@ struct KodamaSettings: Codable, Equatable {
 
     private enum CodingKeys: String, CodingKey {
         case ticks, lastTogether, speakerNames, alignments, hiddenOutputs
-        case setups, lastConnected, listensForSync, showsMusicSpeakers, showsRope, hasSeenOpening
+        case setups, lastConnected, listensForSync, showsMusicSpeakers, showsRope, hasSeenOpening, looks
         case appVolumes, mutedApps, appRoutes, hiddenApps, skippedDriverVersion
         /// Named when Kodama was Kodo.
         case kodamaVolumes = "kodoVolumes", kodamaMutes = "kodoMutes"
@@ -98,6 +101,7 @@ struct KodamaSettings: Codable, Equatable {
         showsRope = try container.decodeIfPresent(Bool.self, forKey: .showsRope) ?? false
         hasSeenOpening = try container.decodeIfPresent(Bool.self, forKey: .hasSeenOpening) ?? false
         hiddenOutputs = try container.decodeIfPresent(Set<String>.self, forKey: .hiddenOutputs) ?? []
+        looks = try container.decodeIfPresent([String: Look].self, forKey: .looks) ?? [:]
         appVolumes = try container.decodeIfPresent([String: Float].self, forKey: .appVolumes) ?? [:]
         mutedApps = try container.decodeIfPresent(Set<String>.self, forKey: .mutedApps) ?? []
         // Saves from 0.4.0 and before kept an app turned all the way down at 0, which is mute
@@ -143,6 +147,7 @@ struct KodamaSettings: Codable, Equatable {
         try container.encode(showsRope, forKey: .showsRope)
         try container.encode(hasSeenOpening, forKey: .hasSeenOpening)
         try container.encode(hiddenOutputs, forKey: .hiddenOutputs)
+        try container.encode(looks, forKey: .looks)
         try container.encode(appVolumes, forKey: .appVolumes)
         try container.encode(mutedApps, forKey: .mutedApps)
         try container.encode(appRoutes, forKey: .appRoutes)

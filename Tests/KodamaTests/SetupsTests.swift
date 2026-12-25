@@ -220,6 +220,7 @@ struct SetupsTests {
         var settings = PreviewData.settings
         settings.speakerNames = ["klipsch": "Klipsch KD-400"]
         settings.appRoutes = ["Music": "klipsch", "Zoom": "airpods"]
+        settings.looks = ["klipsch": Look(name: "Den"), "airpods": Look(hat: .acorn)]
         settings.setups = [
             Setup(connected: ["speakers", "klipsch"], ticks: ["speakers", "klipsch"], volumes: [:]),
             Setup(connected: ["speakers", "airpods"], ticks: ["airpods", "klipsch"], volumes: [:]),
@@ -234,11 +235,28 @@ struct SetupsTests {
         #expect(away.rooms.activeOutputs == [speakers])
         #expect(store.settings.alignments.isEmpty)
         #expect(store.settings.appRoutes == ["Zoom": "airpods"])
+        #expect(store.settings.looks == ["airpods": Look(hat: .acorn)])
         #expect(!store.settings.setups.contains { $0.connected.contains("klipsch") })
         #expect(store.settings.setups.contains { $0.ticks == ["airpods"] })
         let back = model([speakers, airPods], store)
         back.rooms.followSetup()
         #expect(back.rooms.playingSet == ["airpods"], "Another setup doesn't bring it back")
+    }
+
+    @Test func aSpeakerYouNamedKeepsItsNameAndItsBody() throws {
+        let store = newStore(ticks: ["speakers", "airpods"])
+        let here = model([speakers, airPods], store)
+        store.settings.looks["airpods"] = Look(name: "Mine", wood: .walnut, hat: .sprout)
+        here.rooms.outputsWillChange(now: later)
+        here.rooms.followOutputs(arrivals: [])
+        store.settings = try JSONDecoder().decode(KodamaSettings.self, from: JSONEncoder().encode(store.settings))
+        for model in [here, model([speakers], store)] {
+            let known = try #require(model.knownSpeakers.first { $0.id == "airpods" })
+            #expect(known.name == "Mine" && known.macName == airPods.name && known.shape == .buds)
+        }
+        #expect(model([speakers], store).rooms.awaySpeakers.map(\.name) == ["Mine"])
+        store.settings.looks["airpods"]?.rename(" ")
+        #expect(model([speakers], store).rooms.awaySpeakers.map(\.name) == [airPods.name])
     }
 
     @Test func aHiddenSpeakerThatLeftCanBeForgotten() {

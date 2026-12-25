@@ -75,7 +75,7 @@ struct MixerTests {
         #expect(model.mixer.unlistedRoute(for: zoom) == nil)
         model.mixer.setRoute(PreviewData.display, for: zoom)
         #expect(model.mixer.route(for: zoom) == nil)
-        #expect(model.mixer.unlistedRoute(for: zoom) == UnlistedRoute(uid: "display", name: "LG UltraFine", isHidden: true))
+        #expect(model.mixer.unlistedRoute(for: zoom) == UnlistedRoute(uid: "display", name: "LG UltraFine", symbol: "display", isHidden: true))
         model.mixer.setRoute(PreviewData.klipsch, for: zoom)
         #expect(model.mixer.route(for: zoom) == PreviewData.klipsch)
         model.mixer.setRoute(nil, for: zoom)
@@ -96,8 +96,10 @@ struct MixerTests {
         let away = KodamaModel(previewOutputs: [speakers, klipsch], apps: PreviewData.apps, store: store, defaultOutputID: klipsch.id)
         let zoom = try app("Zoom", in: away)
         #expect(away.mixer.route(for: zoom) == nil)
-        #expect(away.mixer.unlistedRoute(for: zoom) == UnlistedRoute(uid: "airpods", name: airPods.name, isHidden: false), "Its name is kept though it was never ticked")
-        #expect(away.mixer.unlistedRoute(for: try app("Dia", in: away)) == UnlistedRoute(uid: "gone", name: nil, isHidden: false), "Saved before Kodama kept route names")
+        #expect(away.mixer.unlistedRoute(for: zoom) == UnlistedRoute(uid: "airpods", name: airPods.name, symbol: "airpods", isHidden: false), "Its name is kept though it was never ticked")
+        away.store.settings.looks["airpods"] = Look(name: "Mine")
+        #expect(away.mixer.unlistedRoute(for: zoom) == UnlistedRoute(uid: "airpods", name: "Mine", symbol: "airpods", isHidden: false), "Naming it leaves its icon alone")
+        #expect(away.mixer.unlistedRoute(for: try app("Dia", in: away)) == UnlistedRoute(uid: "gone", name: "Speaker", symbol: "hifispeaker.fill", isHidden: false), "Saved before Kodama kept route names")
     }
 
     @Test func eachActionTellsTheAudioWhatChanged() throws {

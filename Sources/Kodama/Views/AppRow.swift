@@ -27,7 +27,7 @@ struct AppRow: View {
                     }
                 }
                 if let route = model.mixer.route(for: app) {
-                    Text("On \(route.name)")
+                    Text("On \(model.store.settings.name(of: route))")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
@@ -47,7 +47,7 @@ struct AppRow: View {
         .animation(Design.animation(reducingMotion: reduceMotion), value: app.isPlaying)
         .panelRow(Self.id(app), highlight: $highlight)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel([app.name, app.isPlaying ? "playing" : "paused", model.mixer.route(for: app).map { "on \($0.name)" }].compactMap(\.self).joined(separator: ", "))
+        .accessibilityLabel([app.name, app.isPlaying ? "playing" : "paused", model.mixer.route(for: app).map { "on \(model.store.settings.name(of: $0))" }].compactMap(\.self).joined(separator: ", "))
         .accessibilityValue(model.mixer.isMuted(app) ? "Muted" : Double(model.mixer.volume(for: app)).formatted(.percent.precision(.fractionLength(0))))
         .accessibilityAction { toggleMute() }
         .accessibilityAdjustableAction(adjust)

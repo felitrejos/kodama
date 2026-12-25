@@ -22,8 +22,10 @@ struct SpeakerGathering: View {
         let id: String
         let name: String
         let shape: SpiritShape
-        /// Nil while it's away.
+        /// What it knocks from.
         let output: AudioDevice?
+        let look: Look
+        let isAwake: Bool
         /// Where it stands.
         var home = CGPoint.zero
         var unit: CGFloat = 1
@@ -78,11 +80,11 @@ struct SpeakerGathering: View {
     }
 
     private func guests(in size: CGSize) -> [Guest] {
-        var guests = model.devices.outputs.map { Guest(id: $0.uid, name: $0.name, shape: $0.spirit, output: $0) }
-            + model.rooms.absentSpeakers.map { speaker in
-                Guest(id: speaker.uid, name: speaker.name, shape: SpiritShape(named: speaker.name, uid: speaker.uid), output: nil)
-            }
-        guests = Array(guests.prefix(8))
+        var guests = model.knownSpeakers.prefix(8).map { speaker in
+            Guest(
+                id: speaker.id, name: speaker.name, shape: speaker.shape, output: speaker.output,
+                look: model.store.settings.look(of: speaker.id), isAwake: !speaker.isAway)
+        }
         let row = SpiritRow(guests.map(\.shape), width: size.width - 2 * Self.inset, unit: 21)
         for index in guests.indices {
             guests[index].home = CGPoint(x: Self.inset + row.centers[index], y: size.height - Self.floor)
@@ -96,14 +98,14 @@ struct SpeakerGathering: View {
         let side = guest.shape.ground * guest.shape.side * guest.unit
         let middle = UnitPoint(x: 0.5, y: 1 - guest.shape.height * guest.unit / 2 / side)
         return LivingSpirit(
-            shape: guest.shape, unit: guest.unit, isAwake: guest.output != nil,
+            shape: guest.shape, unit: guest.unit, look: guest.look, isAwake: guest.isAwake,
             target: target(for: guest, puppet, among: guests), spin: puppet.spin, hasShadow: false)
             .contentShape(.rect)
             .gesture(carrying(guest))
             .onTapGesture { poke(guest) }
             .help(guest.name)
             .accessibilityElement()
-            .accessibilityLabel("\(guest.name), \(guest.output == nil ? "not connected" : "connected")")
+            .accessibilityLabel("\(guest.name), \(guest.isAwake ? "connected" : "not connected")")
             .accessibilityAddTraits(.isButton)
             .accessibilityHint(guest.output == nil ? "Makes its spirit jump" : "Plays a knock through it")
             .accessibilityAction { poke(guest) }

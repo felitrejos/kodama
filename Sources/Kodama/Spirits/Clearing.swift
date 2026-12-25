@@ -22,7 +22,7 @@ struct ClearingBackdrop: View {
     }
 
     private func picture(_ light: Art.Light, size: CGSize) -> some View {
-        Art.clearing(light, size: max(size.width, size.height * 1.6))
+        Art.image(.clearing(light, size: max(size.width, size.height * 1.6)))
             .resizable()
             .scaledToFill()
             .frame(width: size.width, height: size.height, alignment: .bottom)

@@ -20,6 +20,23 @@ struct SettingsTests {
         #expect(settings.kodamaMutes == ["tv"])
     }
 
+    @Test func aLookFromAnotherVersionKeepsWhatItCan() throws {
+        let saved = #"{"ticks":["speakers"],"looks":{"speakers":{"name":"Desk","wood":"pine","hat":"crown"}}}"#
+        let settings = try JSONDecoder().decode(KodamaSettings.self, from: Data(saved.utf8))
+        #expect(settings.ticks == ["speakers"] && settings.looks == ["speakers": Look(name: "Desk")])
+    }
+
+    @Test func everyLookHasItsPictures() {
+        for shape in SpiritShape.allCases {
+            let woods = Look.Wood.allCases.map { Art.Picture.wood($0, of: shape, size: 1) }
+            let ropes = Look.Rope.allCases.map { Art.Picture.rope($0, around: shape, size: 1) }
+            let hats = Look.Hat.allCases.map { Art.Picture.hat($0, on: shape, size: 1) }
+            for picture in woods + ropes + hats + [.warmSpirit(shape, size: 1)] {
+                #expect(picture.url != nil, "\(picture.name)")
+            }
+        }
+    }
+
     @Test func setupsYouHadTurnedOffDontComeBack() throws {
         let setups = #"[{"connected":["speakers"],"ticks":["speakers"],"volumes":{}}]"#
         let off = try JSONDecoder().decode(KodamaSettings.self, from: Data(#"{"setups":\#(setups),"remembersSetups":false}"#.utf8))

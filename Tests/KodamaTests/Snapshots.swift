@@ -66,6 +66,65 @@ struct Snapshots {
         }
     }
 
+    @Test func dressing() async throws {
+        let model = PreviewData.model(kodamaOutputStatus: .installed)
+        model.store.settings.looks = [
+            "klipsch": Look(name: "Living Room", wood: .walnut, rope: .gold, hat: .acorn),
+            "speakers": Look(wood: .cherry, rope: .indigo, hat: .blossom), "airpods": Look(wood: .birch, rope: .moss, hat: .sprout),
+            "display": Look(wood: .drift, rope: .straw, hat: .snow),
+        ]
+        var settings = PreviewData.settings
+        settings.showsMusicSpeakers = true
+        for (name, remote) in [("open", PreviewData.music), ("closed", .closed)] as [(String, MusicRemote)] {
+            let model = KodamaModel(previewOutputs: [PreviewData.speakers, PreviewData.klipsch], apps: [], settings: settings, defaultOutputID: PreviewData.speakers.id, music: remote)
+            await model.music.look()
+            let view = SettingsView(model: model, updates: NoUpdates(), playWelcome: {}, pane: .speakers).environment(\.appearsActive, true)
+            let window = GlassWindow(size: CGSize(width: SettingsView.size.width, height: 690), content: view)
+            window.appearance = NSAppearance(named: .darkAqua)
+            window.makeKeyAndOrderFront(nil)
+            try await Task.sleep(for: .milliseconds(700))
+            try capture(window, as: "music-\(name)")
+            window.close()
+        }
+        for (name, id) in [("closed", nil), ("klipsch", "klipsch"), ("speakers", "speakers"), ("airpods", "airpods")] as [(String, String?)] {
+            for scheme in [ColorScheme.light, .dark] {
+                let view = SettingsView(model: model, updates: NoUpdates(), playWelcome: {}, pane: .speakers, dressed: id).environment(\.appearsActive, true)
+                let window = GlassWindow(size: CGSize(width: SettingsView.size.width, height: id == nil ? 690 : SettingsView.size.height), content: view)
+                window.appearance = NSAppearance(named: scheme == .light ? .aqua : .darkAqua)
+                window.makeKeyAndOrderFront(nil)
+                try await Task.sleep(for: .milliseconds(700))
+                try capture(window, as: "dressing-\(name)-\(scheme == .light ? "light" : "dark")")
+                window.close()
+            }
+        }
+        for scheme in [ColorScheme.light, .dark] {
+            try await shot("dressed-\(scheme == .light ? "light" : "dark")", model, scheme)
+        }
+    }
+
+    @Test func swipingBack() async throws {
+        let model = PreviewData.model()
+        model.store.settings.looks = ["klipsch": Look(name: "Living Room", wood: .walnut, rope: .gold, hat: .acorn)]
+        let window = GlassWindow(size: SettingsView.size, content: SettingsView(model: model, updates: NoUpdates(), playWelcome: {}, pane: .speakers, dressed: "klipsch").environment(\.appearsActive, true))
+        window.appearance = NSAppearance(named: .darkAqua)
+        window.makeKeyAndOrderFront(nil)
+        defer { window.close() }
+        try await Task.sleep(for: .milliseconds(600))
+        window.sendEvent(Hand.scroll(.began, x: 10))
+        for step in 1...6 {
+            window.sendEvent(Hand.scroll(.changed, x: 45))
+            try await Task.sleep(for: .milliseconds(60))
+            if step.isMultiple(of: 2) {
+                try capture(window, as: "swipe-\(step / 2)")
+            }
+        }
+        window.sendEvent(Hand.scroll(.ended, x: 0))
+        try await Task.sleep(for: .milliseconds(160))
+        try capture(window, as: "swipe-4")
+        try await Task.sleep(for: .milliseconds(600))
+        try capture(window, as: "swipe-5")
+    }
+
     @Test func playing() async throws {
         let play = Playground()
         let window = GlassWindow(size: CGSize(width: 356, height: 168), content: SpeakerGathering(model: PreviewData.model(), play: play).environment(\.appearsActive, true))
@@ -185,7 +244,7 @@ struct Snapshots {
         }
     }
 
-    private final class NoUpdates: Updates {
+    final class NoUpdates: Updates {
         var checksAutomatically = true
         let canCheck = true
         func check() {}

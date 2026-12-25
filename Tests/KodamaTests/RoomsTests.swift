@@ -222,7 +222,7 @@ struct RoomsTests {
         let store = SettingsStore(preview: PreviewData.settings)
         KodamaModel(previewOutputs: [speakers, klipsch, airPods], apps: [], store: store, defaultOutputID: klipsch.id).rooms.toggle(airPods)
         let model = KodamaModel(previewOutputs: [speakers, klipsch], apps: [], store: store, defaultOutputID: klipsch.id)
-        let airPodsAway = AwaySpeaker(uid: "airpods", name: "AirPods Pro")
+        let airPodsAway = AwaySpeaker(uid: "airpods", name: "AirPods Pro", macName: "AirPods Pro")
         model.rooms.untick(airPodsAway.uid)
         #expect(model.rooms.awaySpeakers.isEmpty)
         #expect(model.rooms.activeOutputs == [speakers, klipsch])

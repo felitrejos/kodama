@@ -4,6 +4,7 @@ import SwiftUI
 struct LivingSpirit: View {
     let shape: SpiritShape
     let unit: CGFloat
+    var look = Look()
     var isAwake = true
     /// What it looks at, from between its eyes, in points; nil looks at you.
     var target: CGPoint?
@@ -18,7 +19,7 @@ struct LivingSpirit: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        Spirit(shape: shape, unit: unit, pose: pose, height: hasShadow ? 0 : 100)
+        Spirit(shape: shape, unit: unit, look: look, pose: pose, height: hasShadow ? 0 : 100)
             .animation(.spring(duration: 0.45, bounce: 0.2), value: isAwake)
             .animation(.spring(duration: 0.35, bounce: 0.1), value: target)
             .animation(.spring(duration: 0.7, bounce: 0.15), value: showsBack)

@@ -37,6 +37,8 @@ spirit in a clearing: awake if it's playing, asleep if it isn't.
 - **Every setup comes back on its own.** Kodama remembers who plays, and how
   loud, for the speakers you have connected. Sit down at your desk, and your
   desk speakers are playing.
+- **Make each one yours.** Name a speaker and dress its spirit in Settings: five
+  woods, five ropes, and an acorn cap or a little snow to wear.
 - **They line up on their own.** Kodama listens to your music with your Mac's
   microphone and lines the speakers up. Click Align to do it right away, with a
   short chirp from each one. The button says In sync once they are.

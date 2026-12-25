@@ -76,6 +76,7 @@ struct UpdateView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(12)
                     }
+                    .scrollIndicators(.never)
                 }
             } else {
                 Spacer(minLength: 0)

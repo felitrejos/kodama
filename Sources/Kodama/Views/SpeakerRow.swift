@@ -17,7 +17,7 @@ struct SpeakerRow: View {
         HStack(spacing: 8) {
             SpeakerSymbol(symbol: output.symbolName, isActive: false)
             VStack(alignment: .leading, spacing: 1) {
-                Text(output.name)
+                Text(model.store.settings.name(of: output))
                     .fontWeight(.medium)
                     .truncationMode(.middle)
                     .opacity(model.rooms.isTicked(output) && !model.rooms.isWaiting(output) ? 1 : 0.7)

@@ -12,7 +12,7 @@ struct DeviceInspector: View {
             HStack(spacing: 10) {
                 SpeakerSymbol(symbol: output.symbolName, isActive: model.rooms.isTicked(output))
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(output.name)
+                    Text(model.store.settings.name(of: output))
                         .font(.headline)
                     if let manufacturer = details?.manufacturer {
                         Text(manufacturer)

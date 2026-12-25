@@ -5,7 +5,6 @@ import SwiftUI
 enum SettingsPane: String, CaseIterable, Identifiable {
     case general = "General"
     case speakers = "Speakers"
-    case apps = "Apps"
     case about = "About"
 
     var id: Self { self }
@@ -14,7 +13,6 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         switch self {
         case .general: SymbolTile(symbol: "gearshape.fill", colors: SymbolTile.stone)
         case .speakers: SymbolTile(symbol: "hifispeaker.fill", colors: [Color(red: 0.98, green: 0.50, blue: 0.36), Color(red: 0.88, green: 0.24, blue: 0.13)])
-        case .apps: SymbolTile(symbol: "square.grid.2x2.fill", colors: [Color(red: 0.90, green: 0.74, blue: 0.52), Color(red: 0.73, green: 0.53, blue: 0.31)])
         case .about: SymbolTile(symbol: "info.circle.fill", colors: SymbolTile.stone)
         }
     }
@@ -23,12 +21,25 @@ enum SettingsPane: String, CaseIterable, Identifiable {
 struct SettingsView: View {
     static let size = CGSize(width: 620, height: 560)
     private static let top: CGFloat = 53
+    private static let inset: CGFloat = 16
+    private static let tileSide: CGFloat = 22
+    private static let sidebarWidth: CGFloat = 224
+    private static let pageWidth = size.width - sidebarWidth - 1
 
     let model: KodamaModel
     let updates: any Updates
     let playWelcome: () -> Void
     @State var pane = SettingsPane.general
+    /// The speaker whose spirit you're dressing, on its page over Speakers.
+    @State var dressed: String?
 
+    /// Stays on its page on the way out.
+    @State private var lastDressed: String?
+    @State private var swipe = Swipe(width: pageWidth)
+    /// Gets a speaker's page ready to slide in.
+    @State private var opening: Task<Void, Never>?
+    @Environment(\.swipeInput) private var swipeInput
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.appearsActive) private var isActive
     @FocusState private var isSidebarFocused: Bool
     @State private var tabbedToSidebar = false
@@ -37,11 +48,13 @@ struct SettingsView: View {
         HStack(spacing: 0) {
             sidebar
                 .padding(.top, Self.top)
-                .frame(width: 224)
+                .frame(width: Self.sidebarWidth)
                 .frame(maxHeight: .infinity, alignment: .top)
             SettingsColor.divider
                 .frame(width: 1)
             page
+                .frame(width: Self.pageWidth)
+                .clipped()
         }
         .navigationTitle(pane.rawValue)
     }
@@ -70,7 +83,7 @@ struct SettingsView: View {
             let step = direction == .down ? 1 : direction == .up ? -1 : 0
             let next = SettingsPane.allCases.firstIndex(of: pane)! + step
             if SettingsPane.allCases.indices.contains(next) {
-                pane = SettingsPane.allCases[next]
+                choose(SettingsPane.allCases[next])
             }
         }
         .accessibilityElement(children: .contain)
@@ -81,7 +94,7 @@ struct SettingsView: View {
         let isSelected = pane == self.pane
         let shape = RoundedRectangle(cornerRadius: 11)
         return Button {
-            self.pane = pane
+            choose(pane)
         } label: {
             HStack(spacing: 6) {
                 pane.tile
@@ -106,24 +119,128 @@ struct SettingsView: View {
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
+    /// Another section opens at once; the one showing slides back from the page over it.
+    private func choose(_ pane: SettingsPane) {
+        opening?.cancel()
+        if pane == self.pane {
+            goBack()
+        } else {
+            self.pane = pane
+            dressed = nil
+        }
+    }
+
+    private func open(_ speaker: KnownSpeaker) {
+        opening?.cancel()
+        opening = Task {
+            await Art.prepare(DressingRoom.pictures(speaker.shape, look: model.store.settings.look(of: speaker.id)))
+            guard !Task.isCancelled, model.knownSpeakers.contains(where: { $0.id == speaker.id }) else {
+                return
+            }
+            withAnimation(motion) {
+                dressed = speaker.id
+            }
+        }
+    }
+
+    private func goBack() {
+        withAnimation(motion) {
+            dressed = nil
+        }
+    }
+
+    private var motion: Animation {
+        reduceMotion ? .easeOut(duration: 0.2) : Swipe.settle
+    }
+
     private var page: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
+        let known = model.knownSpeakers
+        let speaker = known.first { $0.id == dressed }
+        return Pages(swiped: speaker == nil ? 1 : swipe.progress ?? 0, width: Self.pageWidth, reduced: reduceMotion) {
+            scrolling {
                 switch pane {
                 case .general: GeneralPane(model: model, playWelcome: playWelcome)
-                case .speakers: SpeakersPane(model: model)
-                case .apps: AppsPane(model: model)
+                case .speakers: SpeakersPane(model: model, dress: open)
                 case .about: AboutPane(updates: updates)
                 }
+            }
+            .id(pane)
+            .overlay(alignment: .topLeading) {
+                title(pane.rawValue)
+                    .modifier(Pinned(held: 1))
+                    .padding(EdgeInsets(top: 14, leading: Self.inset + Self.tileSide + 9, bottom: 0, trailing: Self.inset))
+            }
+            .allowsHitTesting(speaker == nil)
+            .accessibilityHidden(speaker != nil)
+        } child: {
+            if let shown = known.first(where: { $0.id == dressed ?? lastDressed }) {
+                scrolling {
+                    DressingRoom(store: model.store, speaker: shown)
+                }
+                .overlay(alignment: .topLeading) {
+                    HStack(spacing: 0) {
+                        Crumb()
+                            .frame(width: 30)
+                        title(shown.name)
+                            .modifier(Pinned(held: 0.15))
+                    }
+                    .padding(EdgeInsets(top: 14, leading: Self.inset + Self.tileSide, bottom: 0, trailing: Self.inset))
+                }
+                .allowsHitTesting(speaker != nil)
+                .accessibilityHidden(speaker == nil)
+            }
+        } tile: {
+            Group {
+                if speaker == nil {
+                    pane.tile
+                        .accessibilityHidden(true)
+                } else {
+                    BackTile(pane: pane, action: goBack)
+                }
+            }
+            .transition(.identity)
+            .padding(.leading, Self.inset)
+            .padding(.top, 14)
+        }
+        .onChange(of: dressed, initial: true) {
+            lastDressed = dressed ?? lastDressed
+        }
+        .onChange(of: speaker == nil) {
+            if speaker == nil {
+                dressed = nil
+            }
+        }
+        .onAppear {
+            swipeInput?.follow = { swipe.follow($0, canGoBack: dressed != nil) { dressed = nil } }
+        }
+        .onDisappear {
+            swipeInput?.follow = nil
+        }
+    }
+
+    private func title(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 15, weight: .semibold))
+            .lineLimit(1)
+            .truncationMode(.middle)
+            .opacity(isActive ? 1 : 0.5)
+            .frame(height: Self.tileSide)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private func scrolling(@ViewBuilder _ content: () -> some View) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                content()
             }
             .buttonStyle(.glass)
             .buttonBorderShape(.capsule)
             .font(.system(size: 13))
-            .padding(.horizontal, 16)
+            .padding(.horizontal, Self.inset)
             .padding(.top, Self.top)
             .padding(.bottom, 20)
         }
-        .id(pane)
+        .scrollIndicators(.never)
         .mask {
             VStack(spacing: 0) {
                 Color.clear
@@ -133,18 +250,28 @@ struct SettingsView: View {
                 Color.black
             }
         }
-        .overlay(alignment: .topLeading) {
-            HStack(spacing: 6) {
-                pane.tile
-                Text(pane.rawValue)
-                    .font(.system(size: 15, weight: .semibold))
-                    .opacity(isActive ? 1 : 0.5)
-            }
-            .padding(.leading, 16)
-            .padding(.top, 14)
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// A section's tile while a page is over it. It turns into an arrow under the pointer.
+private struct BackTile: View {
+    let pane: SettingsPane
+    let action: () -> Void
+
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: action) {
+            SymbolTile(symbol: isHovered ? "chevron.backward" : pane.tile.symbol, colors: pane.tile.colors)
+                .contentTransition(.symbolEffect(.replace))
+                .animation(Design.animation, value: isHovered)
+                .contentShape(.rect)
         }
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
+        .keyboardShortcut(.cancelAction)
+        .help("Back to \(pane.rawValue)")
+        .accessibilityLabel("Back to \(pane.rawValue)")
     }
 }
 
@@ -283,27 +410,34 @@ private struct MenuBarIconChoice: View {
 
 private struct SpeakersPane: View {
     let model: KodamaModel
+    let dress: (KnownSpeaker) -> Void
 
     @Environment(\.openURL) private var openURL
 
     var body: some View {
         SpeakerGathering(model: model)
+        let known = model.knownSpeakers
         SettingSection(title: "Your Speakers") {
             SettingCard {
-                ForEach(model.devices.outputs) { output in
-                    speaker(output)
-                }
-                ForEach(model.rooms.absentSpeakers) { speaker in
-                    ListedRow(name: speaker.name, detail: "Not connected") {
-                        SpeakerGlyph(symbol: AudioDevice.symbolName(named: speaker.name))
-                    } trailing: {
-                        RowButton(symbol: "xmark", help: "Forget this speaker") {
-                            withAnimation(Design.animation) {
-                                model.rooms.forget(speaker.uid)
-                            }
+                ForEach(known.filter { !$0.isMusic }, content: row)
+            }
+        }
+        SettingSection(title: "AirPlay") {
+            SettingCard {
+                SettingRow(title: "Show AirPlay speakers", help: musicHelp) {
+                    if model.music.isDenied {
+                        Button("Open") {
+                            openURL(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation")!)
                         }
-                        .accessibilityLabel("Forget \(speaker.name)")
+                        .accessibilityLabel("Open Privacy & Security")
                     }
+                    SettingSwitch(title: "Show AirPlay speakers", isOn: Binding(
+                        get: { model.music.isOn },
+                        set: { model.music.setOn($0) }))
+                }
+                ForEach(known.filter(\.isMusic)) { speaker in
+                    row(speaker)
+                        .transition(.opacity)
                 }
             }
         }
@@ -313,86 +447,51 @@ private struct SpeakersPane: View {
                     get: { model.store.settings.listensForSync },
                     set: { model.store.settings.listensForSync = $0 }))
             }
-            SettingRow(title: "Show Apple Music's AirPlay speakers", help: model.music.isDenied ? "Let Kodama control Music in Privacy & Security." : nil) {
-                if model.music.isDenied {
-                    Button("Open") {
-                        openURL(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation")!)
-                    }
-                    .accessibilityLabel("Open Privacy & Security")
-                }
-                SettingSwitch(title: "Show Apple Music's AirPlay speakers", isOn: Binding(
-                    get: { model.music.isOn },
-                    set: { model.music.setOn($0) }))
-            }
         }
+        .animation(Design.animation, value: known.map(\.id))
+        .task { await model.music.look() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             Task { await model.music.look() }
         }
     }
 
-    private func speaker(_ output: AudioDevice) -> some View {
-        let isShown = model.devices.listedOutputs.contains(output)
-        let isPlaying = model.rooms.activeOutputs.contains(output) && !model.rooms.isWaiting(output)
-        return ListedRow(name: output.name, detail: isPlaying ? "Playing" : nil, isDimmed: !isShown) {
-            SpeakerGlyph(symbol: output.symbolName)
-        } trailing: {
-            EyeButton(name: output.name, isShown: Binding(
-                get: { isShown },
-                set: { $0 ? model.rooms.show(output) : model.rooms.hide(output) }))
-        }
-    }
-}
-
-// MARK: - Apps
-
-private struct AppsPane: View {
-    let model: KodamaModel
-
-    private struct Item: Identifiable {
-        let id: String
-        let name: String
-        let icon: NSImage
-        /// Nil for an app you hid.
-        let app: AudioApp?
-    }
-
-    private var items: [Item] {
-        let shown = model.mixer.visibleApps.map { Item(id: $0.id, name: $0.name, icon: $0.icon, app: $0) }
-        let hidden = model.mixer.hiddenApps.map { app in
-            Item(id: app.id, name: app.name, icon: .icon(ofApp: app.id), app: nil)
-        }
-        return (shown + hidden).sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-    }
-
-    var body: some View {
-        let items = items
-        if items.isEmpty {
-            Text("Apps show up here while they play sound.")
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity)
-                .padding(.top, 150)
+    private var musicHelp: String {
+        if model.music.isDenied {
+            "Let Kodama control Music in Privacy & Security."
+        } else if model.music.isWaitingForMusic {
+            "Open Music to see them."
         } else {
-            SettingSection(title: "Shown in the Menu") {
-                SettingCard {
-                    ForEach(items) { item in
-                        ListedRow(name: item.name, isDimmed: item.app == nil) {
-                            Image(nsImage: item.icon)
-                                .resizable()
-                                .interpolation(.high)
-                                .frame(width: 24, height: 24)
-                                .accessibilityHidden(true)
-                        } trailing: {
-                            EyeButton(name: item.name, isShown: Binding(get: { item.app != nil }, set: { isOn in
-                                if isOn {
-                                    model.mixer.show(appID: item.id)
-                                } else if let app = item.app {
-                                    model.mixer.hide(app)
-                                }
-                            }))
-                        }
+            "They play what\u{2019}s on in Apple Music."
+        }
+    }
+
+    private func row(_ speaker: KnownSpeaker) -> some View {
+        ListedRow(name: speaker.name, detail: detail(speaker), isDimmed: speaker.output.map(model.devices.hiddenOutputs.contains) ?? false, open: { dress(speaker) }) {
+            SpeakerSymbol(symbol: speaker.symbol, isActive: false)
+        } trailing: {
+            switch speaker.place {
+            case .here(let output):
+                EyeButton(name: speaker.name, isShown: Binding(
+                    get: { model.devices.listedOutputs.contains(output) },
+                    set: { $0 ? model.rooms.show(output) : model.rooms.hide(output) }))
+            case .away:
+                RowButton(symbol: "xmark", help: "Forget this speaker") {
+                    withAnimation(Design.animation) {
+                        model.rooms.forget(speaker.id)
                     }
                 }
+                .accessibilityLabel("Forget \(speaker.name)")
+            case .music:
+                EmptyView()
             }
+        }
+    }
+
+    private func detail(_ speaker: KnownSpeaker) -> String? {
+        switch speaker.place {
+        case .here(let output): model.rooms.activeOutputs.contains(output) && !model.rooms.isWaiting(output) ? "Playing" : nil
+        case .music(let speaker): speaker.isSelected && model.music.isPlaying ? "Playing" : nil
+        case .away: "Not connected"
         }
     }
 }

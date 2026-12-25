@@ -9,10 +9,12 @@ private struct Hold {
     let reason: String
 }
 
-/// A speaker you ticked that isn't connected, by the name Kodama last saw it under.
+/// A speaker you ticked that isn't connected.
 struct AwaySpeaker: Identifiable, Equatable {
     let uid: String
     let name: String
+    /// What macOS called it when Kodama last saw it.
+    let macName: String
 
     var id: String {
         uid
@@ -146,7 +148,7 @@ final class Rooms {
 
     private func named(_ uids: Set<String>) -> [AwaySpeaker] {
         uids.subtracting(connected)
-            .compactMap { uid in store.settings.speakerNames[uid].map { AwaySpeaker(uid: uid, name: $0) } }
+            .compactMap { uid in store.settings.speakerNames[uid].map { AwaySpeaker(uid: uid, name: store.settings.name(of: uid, onMac: $0), macName: $0) } }
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
@@ -360,6 +362,7 @@ final class Rooms {
         settings.kodamaMutes.subtract(uids)
         settings.hiddenOutputs.subtract(uids)
         settings.speakerNames = settings.speakerNames.filter { !uids.contains($0.key) }
+        settings.looks = settings.looks.filter { !uids.contains($0.key) }
         store.settings = settings
     }
 
@@ -738,7 +741,7 @@ final class Rooms {
         } catch where devices.listedOutputs.contains(output) {
             problems.show("Couldn't play here.", about: .speaker(uid: output.uid))
         } catch {
-            problems.show("Couldn't switch to \(output.name).", about: .general)
+            problems.show("Couldn't switch to \(store.settings.name(of: output)).", about: .general)
         }
     }
 }

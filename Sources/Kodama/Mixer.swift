@@ -5,7 +5,8 @@ import Observation
 /// A speaker an app was sent to that the menu doesn't list now.
 struct UnlistedRoute: Equatable {
     let uid: String
-    let name: String?
+    let name: String
+    let symbol: String
     let isHidden: Bool
 }
 
@@ -213,16 +214,17 @@ final class Mixer {
         return devices.listedOutputs.first { $0.uid == uid }
     }
 
-    /// The speaker an app was sent to while it's hidden or not connected. Only routes saved
-    /// before Kodama kept their speaker's name have none.
+    /// The speaker an app was sent to while it's hidden or not connected. Routes saved before
+    /// Kodama kept their speaker's name just say Speaker.
     func unlistedRoute(for app: AudioApp) -> UnlistedRoute? {
         guard let uid = store.settings.appRoutes[app.id], route(for: app) == nil else {
             return nil
         }
         if let hidden = devices.hiddenOutputs.first(where: { $0.uid == uid }) {
-            return UnlistedRoute(uid: uid, name: hidden.name, isHidden: true)
+            return UnlistedRoute(uid: uid, name: store.settings.name(of: hidden), symbol: hidden.symbolName, isHidden: true)
         }
-        return UnlistedRoute(uid: uid, name: store.settings.speakerNames[uid], isHidden: false)
+        let macName = store.settings.speakerNames[uid] ?? "Speaker"
+        return UnlistedRoute(uid: uid, name: store.settings.name(of: uid, onMac: macName), symbol: AudioDevice.symbolName(named: macName), isHidden: false)
     }
 
     /// The left end while muted, where unmuting or a step starts from.

@@ -35,6 +35,11 @@ final class MusicSpeakers {
         isOn ? status?.speakers.filter(\.isAirPlay) ?? [] : []
     }
 
+    /// Whether there are none to show because Music isn't open.
+    var isWaitingForMusic: Bool {
+        isOn && speakers.isEmpty && !remote.isRunning()
+    }
+
     /// The speaker Music couldn't add or remove last.
     var stubborn: String? {
         refusal?.id

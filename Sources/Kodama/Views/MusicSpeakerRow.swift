@@ -15,7 +15,7 @@ struct MusicSpeakerRow: View {
         HStack(spacing: 8) {
             SpeakerSymbol(symbol: speaker.symbolName, isActive: false)
             VStack(alignment: .leading, spacing: 1) {
-                Text(speaker.name)
+                Text(model.store.settings.name(of: speaker.id, onMac: speaker.name))
                     .fontWeight(.medium)
                     .truncationMode(.middle)
                 if music.stubborn == speaker.id {
@@ -59,7 +59,7 @@ struct MusicSpirit: View {
     var body: some View {
         let music = model.music
         Sway(isMoving: speaker.isSelected && music.isPlaying && !reduceMotion, lag: 0) {
-            LivingSpirit(shape: speaker.spirit, unit: unit, isAwake: speaker.isSelected, target: target, knocks: knocks)
+            LivingSpirit(shape: speaker.spirit, unit: unit, look: model.store.settings.look(of: speaker.id), isAwake: speaker.isSelected, target: target, knocks: knocks)
         }
         .contentShape(.rect)
         .onHover { inside in
@@ -81,7 +81,7 @@ struct MusicSpirit: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(speaker.name), Apple Music")
+        .accessibilityLabel("\(model.store.settings.name(of: speaker.id, onMac: speaker.name)), Apple Music")
         .accessibilityValue(speaker.isSelected ? (Double(speaker.volume) / 100).formatted(.percent) : "")
         .accessibilityHint(speaker.isSelected ? "Stops Apple Music there" : "Plays Apple Music there too")
         .accessibilityAddTraits(speaker.isSelected ? [.isButton, .isSelected] : .isButton)

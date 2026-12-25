@@ -1,22 +1,12 @@
 import SwiftUI
 
-struct SpeakerGlyph: View {
-    let symbol: String
-
-    var body: some View {
-        Image(systemName: symbol)
-            .font(.system(size: 14))
-            .foregroundStyle(.secondary)
-            .frame(width: 22)
-            .accessibilityHidden(true)
-    }
-}
-
-/// A speaker or an app in a list, with an eye for whether the menu shows it.
+/// A speaker in a list, with an eye for whether the menu shows it.
 struct ListedRow<Icon: View, Trailing: View>: View {
     let name: String
     var detail: String?
     var isDimmed = false
+    /// Opens its own page.
+    var open: (() -> Void)?
     @ViewBuilder let icon: Icon
     @ViewBuilder let trailing: Trailing
 
@@ -35,10 +25,21 @@ struct ListedRow<Icon: View, Trailing: View>: View {
                     .fixedSize()
             }
             trailing
+            if let open {
+                Button(action: open) {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.tertiary)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Dress \(name)")
+            }
         }
         .font(.system(size: 13))
         .padding(.horizontal, 12)
         .frame(height: 41)
+        .contentShape(.rect)
+        .onTapGesture { open?() }
         .accessibilityElement(children: .contain)
     }
 }
