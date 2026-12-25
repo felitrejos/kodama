@@ -21,6 +21,20 @@ struct PanelKeyboardTests {
         #expect(!model.rooms.isTicked(speakers))
     }
 
+    @Test func aNewSpeakerDropsIn() async throws {
+        let model = PreviewData.model()
+        let klipsch = PreviewData.klipsch
+        model.devices.hide(klipsch)
+        model.forgetDeparted()
+        model.devices.show(klipsch)
+        let panel = try await show(model)
+        defer { panel.orderOut(nil) }
+        #expect(model.isNew(klipsch) || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, "It's still in the air")
+        while model.isNew(klipsch) {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+    }
+
     @Test func aHiddenAppComesBackFromTheEndOfTheAppsList() async throws {
         let model = PreviewData.model()
         let dia = try #require(model.mixer.visibleApps.first)

@@ -13,13 +13,14 @@ struct LivingSpirit: View {
     var knocks = 0
     /// How far it has turned around itself, in radians.
     var spin = 0.0
-    var hasShadow = true
+    /// How far it's held off the ground, in the spirits' units.
+    var height = 0.0
 
     @State private var blinks = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        Spirit(shape: shape, unit: unit, look: look, pose: pose, height: hasShadow ? 0 : 100)
+        Spirit(shape: shape, unit: unit, look: look, pose: pose, height: height)
             .animation(.spring(duration: 0.45, bounce: 0.2), value: isAwake)
             .animation(.spring(duration: 0.35, bounce: 0.1), value: target)
             .animation(.spring(duration: 0.7, bounce: 0.15), value: showsBack)

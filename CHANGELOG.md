@@ -4,6 +4,8 @@ What changed in each version of Kodama.
 
 ## Unreleased
 
+- A speaker that connected since you last looked makes an entrance: its spirit peeks in upside
+  down from the top of the forest, then drops into its place.
 - The forest follows the day: sun between the trees in the morning, fireflies at night, and
   snow all through December.
 - The spirits dance to the beat of your music, once Kodama has played your Mac's sound itself,

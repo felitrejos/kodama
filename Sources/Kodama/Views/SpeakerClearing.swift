@@ -33,11 +33,11 @@ struct SpeakerClearing: View {
                     let shape = output.spirit
                     let foot = CGPoint(x: Self.inset + row.centers[index], y: geometry.size.height - Self.floor)
                     SpeakerSpirit(
-                        model: model, output: output, unit: row.unit,
+                        model: model, output: output, unit: row.unit, ceiling: geometry.size.height - Self.floor,
                         target: target(for: shape, foot: foot, unit: row.unit, others: outputs, row: row),
-                        knocks: knocks[output.uid, default: 0], lag: Double(index) * 0.23, knock: { knock(output) }, highlight: $highlight)
+                        isAloft: model.isNew(output) && !reduceMotion, knocks: knocks[output.uid, default: 0], lag: Double(index) * 0.23, knock: { knock(output) }, highlight: $highlight)
                         .position(x: foot.x, y: foot.y - shape.ground * shape.side * row.unit / 2)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                        .transition(.asymmetric(insertion: .opacity, removal: .move(edge: .bottom).combined(with: .opacity)))
                 }
                 ForEach(Array(musicSpeakers.enumerated()), id: \.element.id) { index, speaker in
                     let shape = speaker.spirit
@@ -109,7 +109,11 @@ private struct SpeakerSpirit: View {
     let model: KodamaModel
     let output: AudioDevice
     let unit: CGFloat
+    /// How far the top of the clearing is above its foot.
+    let ceiling: CGFloat
     let target: CGPoint?
+    /// Whether it still has to drop onto its place.
+    @State var isAloft: Bool
     let knocks: Int
     /// How far behind the first spirit it dances until the speakers are aligned, in turns.
     let lag: Double
@@ -119,8 +123,16 @@ private struct SpeakerSpirit: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        Sway(dance: model.beats.dance, isMoving: isActive && !isWaiting && isMusicPlaying && !reduceMotion, lag: [.aligned, .inStep].contains(model.alignment.status) ? 0 : lag) {
-            LivingSpirit(shape: output.spirit, unit: unit, look: model.store.settings.look(of: output.uid), isAwake: isActive && !isWaiting, target: target, knocks: knocks)
+        Sway(dance: model.beats.dance, isMoving: isActive && !isWaiting && !isAloft && isMusicPlaying && !reduceMotion, lag: [.aligned, .inStep].contains(model.alignment.status) ? 0 : lag) {
+            LivingSpirit(
+                shape: output.spirit, unit: unit, look: model.store.settings.look(of: output.uid), isAwake: isAloft || isActive && !isWaiting,
+                target: isAloft ? nil : target, knocks: knocks, height: isAloft ? 100 : 0)
+        }
+        .modifier(Arrival(shape: output.spirit, unit: unit, ceiling: ceiling, isAloft: $isAloft))
+        .onChange(of: isAloft, initial: true) {
+            if !isAloft {
+                model.see(output)
+            }
         }
         .contentShape(.rect)
         .toured(Tour.spirit(output))

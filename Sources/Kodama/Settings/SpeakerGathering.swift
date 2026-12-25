@@ -138,10 +138,9 @@ struct SpeakerGathering: View {
     private func spirit(_ guest: Guest, among guests: [Guest]) -> some View {
         let puppet = play[guest.id]
         let side = guest.shape.ground * guest.shape.side * guest.unit
-        let middle = UnitPoint(x: 0.5, y: 1 - guest.shape.height * guest.unit / 2 / side)
         return LivingSpirit(
             shape: guest.shape, unit: guest.unit, look: guest.look, isAwake: guest.isAwake,
-            target: target(for: guest, puppet, among: guests), spin: puppet.spin, hasShadow: false)
+            target: target(for: guest, puppet, among: guests), spin: puppet.spin, height: 100)
             .contentShape(.rect)
             .gesture(carrying(guest))
             .onTapGesture { poke(guest) }
@@ -159,7 +158,7 @@ struct SpeakerGathering: View {
             .accessibilityHint("Knocks on it")
             .accessibilityAction { poke(guest) }
             .scaleEffect(x: 1 + puppet.squash.value * 0.7, y: 1 - puppet.squash.value, anchor: .bottom)
-            .rotationEffect(.radians(puppet.roll), anchor: middle)
+            .rotationEffect(.radians(puppet.roll), anchor: guest.shape.middle)
             .rotationEffect(.radians(puppet.swing.value), anchor: swingPoint(of: guest, side: side))
             .position(
                 x: guest.home.x + puppet.x * guest.unit,

@@ -240,6 +240,23 @@ struct Snapshots {
         window.close()
     }
 
+    @Test func arrival() async throws {
+        let model = KodamaModel(previewOutputs: [PreviewData.speakers, PreviewData.klipsch, PreviewData.airPods], apps: [], settings: KodamaSettings(), defaultOutputID: PreviewData.speakers.id)
+        model.devices.hide(PreviewData.klipsch)
+        model.setMenuOpen(true)
+        model.setMenuOpen(false)
+        model.devices.show(PreviewData.klipsch)
+        let window = Panel()
+        window.setContentSize(CGSize(width: Design.menuWidth, height: Design.maxPanelHeight))
+        window.contentView = NSHostingView(rootView: PanelView(height: Design.maxPanelHeight) { MenuContent(model: model).environment(\.forestTime, Self.noon) })
+        window.orderFrontRegardless()
+        for frame in 10..<34 {
+            try await Task.sleep(for: .milliseconds(70))
+            try capture(window, as: "arrival-\(frame)")
+        }
+        window.close()
+    }
+
     @Test func walkthrough() async throws {
         for page in Walkthrough.Page.allCases {
             let card = GlassWindow(size: page.size, controls: .closable, content: Walkthrough(page: page, next: {}, openSettings: {}).environment(\.appearsActive, true))

@@ -20,6 +20,9 @@ final class KodamaModel {
 
     /// Whether the menu is showing. While it's open Kodama follows every speaker's level.
     @ObservationIgnored private var isMenuOpen = false
+    /// The speakers in the menu when it was last open or that dropped in since, by UID, for as
+    /// long as they stay connected.
+    @ObservationIgnored private var seen: Set<String>
 
     private init(store: SettingsStore, devices: Devices, apps: [AudioApp], kodamaOutputStatus: KodamaOutput.Status, music: MusicRemote) {
         self.store = store
@@ -32,6 +35,7 @@ final class KodamaModel {
         soundMenu = SoundMenuDriver(store: store, rooms: rooms, problems: problems, status: kodamaOutputStatus)
         self.music = MusicSpeakers(store: store, remote: music)
         beats = BeatListener(store: store, devices: devices, rooms: rooms, mixer: mixer, engines: engines)
+        seen = Set(devices.listedOutputs.map(\.uid))
     }
 
     /// Kodama on this Mac's audio, with the settings saved last time.
@@ -96,7 +100,23 @@ final class KodamaModel {
             mixer.refreshPlayback()
             refreshHardwareLevels()
             engines.checkForDropouts()
+        } else {
+            seen = Set(devices.listedOutputs.map(\.uid))
         }
+    }
+
+    /// Whether a speaker connected since you last saw it in the menu.
+    func isNew(_ output: AudioDevice) -> Bool {
+        !seen.contains(output.uid)
+    }
+
+    func see(_ output: AudioDevice) {
+        seen.insert(output.uid)
+    }
+
+    /// One that leaves is new again when it's back.
+    func forgetDeparted() {
+        seen.formIntersection(devices.listedOutputs.map(\.uid))
     }
 
     /// Plays through one speaker alone, Apple Music included.
@@ -129,6 +149,7 @@ final class KodamaModel {
         // the speakers back one by one.
         if !soundMenu.isInstalling {
             if arrivals != nil {
+                forgetDeparted()
                 rooms.followSetup()
             }
             if let move {

@@ -1,4 +1,4 @@
-import CoreGraphics
+import SwiftUI
 
 /// The body a speaker's spirit has, and where its parts sit in its picture. Lengths are in
 /// the units the spirits were modelled in, so they keep their sizes next to each other.
@@ -18,6 +18,8 @@ enum SpiritShape: String, CaseIterable {
     /// Where the eyes and the middle of the base are, down the picture from 0 to 1.
     var eyeLine: Double { measurements.eyeLine }
     var ground: Double { measurements.ground }
+    /// The middle of its body in a frame that ends at its foot, to tumble around.
+    var middle: UnitPoint { UnitPoint(x: 0.5, y: 1 - height / (2 * ground * side)) }
     /// How far its eyes are below the top of its head.
     var crownToEyes: Double { height - (ground - eyeLine) * side }
 
