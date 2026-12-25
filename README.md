@@ -110,6 +110,10 @@ AirPlay button. Kodama asks for permission to control Music the first time it lo
 for them. While Music plays over AirPlay, its volume under Apps doesn't apply; use the
 volume beside each speaker.
 
+**Why does Kodama want to control Music or Spotify?** To see which song plays and the
+colors of its cover, for the spirits to dance to. It asks only while the panel is open.
+Spotify's covers come from Spotify's own servers.
+
 **Does it add delay?** Speakers playing together wait for the slowest one,
 usually a Bluetooth speaker at about a quarter of a second. That's fine for
 music, but video can look slightly out of sync while a Bluetooth speaker plays

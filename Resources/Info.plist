@@ -21,7 +21,7 @@
 	<key>LSUIElement</key>
 	<true/>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>Kodama tells Music which of your AirPlay speakers to play on, and how loud.</string>
+	<string>Kodama sees which song Music or Spotify plays, for its spirits to dance to, and tells Music which AirPlay speakers to play on.</string>
 	<key>NSAudioCaptureUsageDescription</key>
 	<string>Kodama captures what your Mac plays so it can replay it through all your speakers in sync.</string>
 	<key>SUAllowsAutomaticUpdates</key>

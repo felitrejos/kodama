@@ -55,7 +55,7 @@ struct MusicRemote: Sendable {
     }
 
     enum Failure: Error, Equatable {
-        /// You haven't let Kodama control Music.
+        /// You haven't let Kodama control the app.
         case denied
         case closed
         case failed(String)
@@ -70,7 +70,7 @@ struct MusicRemote: Sendable {
 
     static let live = MusicRemote(
         isRunning: { !NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.Music").isEmpty },
-        send: { try Status(try await run(arguments(for: $0))) })
+        send: { try Status(try await AppleScript.run(script, arguments(for: $0))) })
 
     private static func arguments(for change: Change?) -> [String] {
         switch change {
@@ -111,33 +111,6 @@ struct MusicRemote: Sendable {
             end timeout
         end run
         """
-
-    private static func run(_ arguments: [String]) async throws -> String {
-        let process = Process()
-        process.executableURL = URL(filePath: "/usr/bin/osascript")
-        process.arguments = ["-e", script] + arguments
-        let output = Pipe()
-        let errors = Pipe()
-        process.standardOutput = output
-        process.standardError = errors
-        return try await withCheckedThrowingContinuation { continuation in
-            process.terminationHandler = { process in
-                let said = String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
-                let failure = String(decoding: errors.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
-                if process.terminationStatus == 0 {
-                    continuation.resume(returning: said)
-                } else {
-                    continuation.resume(throwing: failure.contains("-1743") ? Failure.denied : .failed(failure))
-                }
-            }
-            do {
-                try process.run()
-            } catch {
-                process.terminationHandler = nil
-                continuation.resume(throwing: error)
-            }
-        }
-    }
 }
 
 extension MusicRemote.Status {
