@@ -102,6 +102,43 @@ struct MixerTests {
         #expect(away.mixer.unlistedRoute(for: try app("Dia", in: away)) == UnlistedRoute(uid: "gone", name: "Speaker", symbol: "hifispeaker.fill", isHidden: false), "Saved before Kodama kept route names")
     }
 
+    @Test func anInstantAppMovesToTheMacsOwnSpeakersOnlyWhenTheMacPlaysElsewhere() throws {
+        let speakers = PreviewData.speakers, klipsch = PreviewData.klipsch
+        func model(ticks: Set<String>, defaultOutput: AudioDevice) -> KodamaModel {
+            var settings = KodamaSettings()
+            settings.ticks = ticks
+            settings.instantApps = ["Dia"]
+            return KodamaModel(previewOutputs: [speakers, klipsch], apps: PreviewData.apps, settings: settings, defaultOutputID: defaultOutput.id)
+        }
+        let elsewhere = [
+            model(ticks: ["klipsch"], defaultOutput: klipsch), model(ticks: ["klipsch", "speakers"], defaultOutput: klipsch),
+            model(ticks: ["klipsch", "speakers"], defaultOutput: speakers),
+        ]
+        for model in elsewhere {
+            #expect(model.mixer.adjustedApps.map(\.name) == ["Dia"])
+            #expect(model.mixer.destination(for: try app("Dia", in: model)) == .device(uid: "speakers"))
+        }
+        let own = model(ticks: ["speakers"], defaultOutput: speakers)
+        #expect(own.mixer.adjustedApps.isEmpty, "Left alone, it can't be late")
+        #expect(own.mixer.visibleApps.contains { $0.name == "Dia" })
+    }
+
+    @Test func choosingASpeakerEndsInstant() throws {
+        let model = PreviewData.model()
+        let zoom = try app("Zoom", in: model)
+        model.mixer.setInstant(true, for: zoom)
+        #expect(model.mixer.route(for: zoom) == PreviewData.speakers)
+        model.mixer.setRoute(PreviewData.klipsch, for: zoom)
+        #expect(!model.mixer.isInstant(zoom))
+        #expect(model.mixer.route(for: zoom) == PreviewData.klipsch)
+        model.mixer.setInstant(true, for: zoom)
+        model.mixer.setInstant(false, for: zoom)
+        #expect(model.mixer.route(for: zoom) == nil)
+        model.mixer.setInstant(true, for: zoom)
+        model.mixer.hide(zoom)
+        #expect(!model.mixer.isInstant(zoom))
+    }
+
     @Test func eachActionTellsTheAudioWhatChanged() throws {
         let model = PreviewData.model()
         let dia = try app("Dia", in: model)

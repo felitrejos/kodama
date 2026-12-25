@@ -45,6 +45,8 @@ spirit in a clearing: awake if it's playing, asleep if it isn't.
 - **A volume for every app.** Turn an app down, mute it, or send it to other
   speakers, like a call on your AirPods. Hide the ones you never change; they
   wait at the end of the list.
+- **No delay where it matters.** Right-click a game or your keyboard sounds and
+  choose Play Instantly: they skip the wait for Bluetooth and play on your Mac.
 - **A volume for your monitor**, even on HDMI or DisplayPort, where macOS has
   none.
 - **Apple Music on your AirPlay speakers.** Turn it on in Settings, and your

@@ -28,7 +28,7 @@ final class KodamaModel {
         self.devices = devices
         problems = Problems()
         rooms = Rooms(store: store, devices: devices, problems: problems)
-        mixer = Mixer(store: store, devices: devices, apps: apps)
+        mixer = Mixer(store: store, devices: devices, rooms: rooms, apps: apps)
         engines = Engines(devices: devices, rooms: rooms, mixer: mixer, problems: problems)
         alignment = Alignment(store: store, rooms: rooms, mixer: mixer, engines: engines, problems: problems)
         soundMenu = SoundMenuDriver(store: store, rooms: rooms, problems: problems, status: kodamaOutputStatus)

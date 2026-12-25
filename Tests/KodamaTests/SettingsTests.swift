@@ -129,10 +129,12 @@ struct SettingsTests {
         settings.appVolumes = ["Hidden": 0.3, "Shown": 0.3]
         settings.mutedApps = ["Hidden", "Shown"]
         settings.appRoutes = ["Hidden": "klipsch", "Shown": "klipsch"]
+        settings.instantApps = ["Hidden", "Shown"]
         settings.tidyForLaunch()
         #expect(Set(settings.appVolumes.keys) == ["Shown"])
         #expect(settings.mutedApps == ["Shown"])
         #expect(Set(settings.appRoutes.keys) == ["Shown"])
+        #expect(settings.instantApps == ["Shown"])
     }
 
     @Test func changesAreWrittenOnceTheyHaveBeenStillForAMoment() async throws {

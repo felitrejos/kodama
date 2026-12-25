@@ -41,6 +41,8 @@ struct KodamaSettings: Codable, Equatable {
     var mutedApps: Set<String> = []
     /// Apps sent to one speaker instead of wherever Kodama plays: bundle ID to device UID.
     var appRoutes: [String: String] = [:]
+    /// Apps that play right away on the Mac's own speakers, by bundle ID.
+    var instantApps: Set<String> = []
     /// Apps you hid from the menu. Kodama leaves them alone at full volume.
     var hiddenApps: Set<String> = []
     /// Kodama's own volume and mute for speakers that have none, like most monitors, keyed by
@@ -58,7 +60,7 @@ struct KodamaSettings: Codable, Equatable {
     private enum CodingKeys: String, CodingKey {
         case ticks, lastTogether, speakerNames, alignments, hiddenOutputs
         case setups, lastConnected, listensForSync, showsMusicSpeakers, showsRope, letsSpiritsOut, hearsApps, hasSeenOpening, looks
-        case appVolumes, mutedApps, appRoutes, hiddenApps, skippedDriverVersion
+        case appVolumes, mutedApps, appRoutes, instantApps, hiddenApps, skippedDriverVersion
         /// Named when Kodama was Kodo.
         case kodamaVolumes = "kodoVolumes", kodamaMutes = "kodoMutes"
     }
@@ -119,6 +121,7 @@ struct KodamaSettings: Codable, Equatable {
             }
         }
         appRoutes = try container.decodeIfPresent([String: String].self, forKey: .appRoutes) ?? [:]
+        instantApps = try container.decodeIfPresent(Set<String>.self, forKey: .instantApps) ?? []
         hiddenApps = try container.decodeIfPresent(Set<String>.self, forKey: .hiddenApps) ?? []
         kodamaVolumes = try container.decodeIfPresent([String: Float].self, forKey: .kodamaVolumes) ?? [:]
         kodamaMutes = try container.decodeIfPresent(Set<String>.self, forKey: .kodamaMutes) ?? []
@@ -159,6 +162,7 @@ struct KodamaSettings: Codable, Equatable {
         try container.encode(appVolumes, forKey: .appVolumes)
         try container.encode(mutedApps, forKey: .mutedApps)
         try container.encode(appRoutes, forKey: .appRoutes)
+        try container.encode(instantApps, forKey: .instantApps)
         try container.encode(hiddenApps, forKey: .hiddenApps)
         try container.encode(kodamaVolumes, forKey: .kodamaVolumes)
         try container.encode(kodamaMutes, forKey: .kodamaMutes)
@@ -194,6 +198,7 @@ struct KodamaSettings: Codable, Equatable {
             !hiddenApps.contains(id) && (!Self.isFullVolume(volume) || mutedApps.contains(id) || appRoutes[id] != nil)
         }
         mutedApps.subtract(hiddenApps)
+        instantApps.subtract(hiddenApps)
         appRoutes = appRoutes.filter { !hiddenApps.contains($0.key) }
         kodamaVolumes = kodamaVolumes.filter { uid, volume in !Self.isFullVolume(volume) || kodamaMutes.contains(uid) }
     }

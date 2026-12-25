@@ -203,6 +203,11 @@ final class Devices {
         return latency
     }
 
+    /// The Mac's own speakers, or headphones plugged into it.
+    var ownSpeakers: AudioDevice? {
+        outputs.first { $0.transport == .builtIn }
+    }
+
     // MARK: - The Mac's output
 
     /// The device the Mac plays to, Kodama's own output included.

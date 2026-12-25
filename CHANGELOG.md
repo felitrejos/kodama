@@ -8,6 +8,8 @@ What changed in each version of Kodama.
   menu bar. Turn this off in Settings, General, with Let spirits out.
 - The spirits dance to the beat of what's playing. When there's no beat to find, they keep
   their own slow rhythm.
+- Play Instantly, in an app's right-click menu, is for games and keyboard sounds, which can't
+  wait for a Bluetooth speaker. The app plays right away, on the Mac's own speakers.
 - Apple Music's AirPlay speakers, like a HomePod, can stand in the clearing too. Wake one and
   Music plays there along with your Mac, kept in step by macOS. Turn it on in Settings, under
   Speakers.

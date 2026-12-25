@@ -6,6 +6,9 @@ enum EnginePlan {
     /// extra 12 ms is nothing next to Bluetooth's quarter of a second.
     static let wirelessBufferFrames: UInt32 = 1024
 
+    /// An app sent to the Mac's own speakers is heard within a few milliseconds.
+    static let instantBufferFrames: UInt32 = 128
+
     /// - Parameters:
     ///   - sync: The speakers playing together and the lead they follow.
     ///   - destinations: Where the apps Kodama captures are sent.
@@ -30,7 +33,8 @@ enum EnginePlan {
             }
         }
         for output in outputs where destinations.contains(.device(uid: output.uid)) {
-            setups[.device(uid: output.uid)] = EngineSetup(outputs: [output.id], capturesEverything: false)
+            setups[.device(uid: output.uid)] = EngineSetup(
+                outputs: [output.id], capturesEverything: false, bufferFrames: output.transport == .builtIn ? instantBufferFrames : nil)
         }
         return setups
     }
