@@ -15,6 +15,7 @@ struct SpeakerRow: View {
     var body: some View {
         let note = SpeakerNote(model: model, output: output)
         HStack(spacing: 8) {
+            SpeakerSymbol(symbol: output.symbolName, isActive: false)
             VStack(alignment: .leading, spacing: 1) {
                 Text(output.name)
                     .fontWeight(.medium)

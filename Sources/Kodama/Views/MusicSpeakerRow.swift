@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The volume Apple Music plays at on one of its AirPlay speakers, or why it can't.
 struct MusicSpeakerRow: View {
-    let music: MusicSpeakers
+    let model: KodamaModel
     let speaker: MusicSpeaker
     @Binding var highlight: String?
 
@@ -11,14 +11,18 @@ struct MusicSpeakerRow: View {
     }
 
     var body: some View {
+        let music = model.music
         HStack(spacing: 8) {
+            SpeakerSymbol(symbol: speaker.symbolName, isActive: false)
             VStack(alignment: .leading, spacing: 1) {
                 Text(speaker.name)
                     .fontWeight(.medium)
                     .truncationMode(.middle)
-                Text(music.stubborn == speaker.id ? "Music couldn't change it" : "Apple Music")
-                    .font(.subheadline)
-                    .foregroundStyle(music.stubborn == speaker.id ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
+                if music.stubborn == speaker.id {
+                    Text("Music couldn't change it")
+                        .font(.subheadline)
+                        .foregroundStyle(.orange)
+                }
             }
             .lineLimit(1)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -27,12 +31,14 @@ struct MusicSpeakerRow: View {
                     value: Double(speaker.volume) / 100,
                     isMuted: speaker.volume == 0,
                     showsGlyph: true,
+                    isAirPlay: true,
                     onToggleMute: { music.toggleMute(speaker) },
                     onChange: { value, start in music.setVolume(Int((value * 100).rounded()), for: speaker, gestureStart: Int((start * 100).rounded())) })
                     .frame(width: Design.sliderWidth)
             }
         }
         .panelRow(Self.id(speaker), highlight: $highlight)
+        .help("Plays Apple Music over AirPlay")
         .musicSpeakerActions(music: music, speaker: speaker)
         .accessibilityHidden(true)
     }
@@ -41,7 +47,7 @@ struct MusicSpeakerRow: View {
 /// The spirit of an AirPlay speaker, awake while Apple Music plays there. Music keeps those in
 /// step itself, so they always dance together.
 struct MusicSpirit: View {
-    let music: MusicSpeakers
+    let model: KodamaModel
     let speaker: MusicSpeaker
     let unit: CGFloat
     let target: CGPoint?
@@ -51,6 +57,7 @@ struct MusicSpirit: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        let music = model.music
         Sway(isMoving: speaker.isSelected && music.isPlaying && !reduceMotion, lag: 0) {
             LivingSpirit(shape: speaker.spirit, unit: unit, isAwake: speaker.isSelected, target: target, knocks: knocks)
         }

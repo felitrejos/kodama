@@ -73,7 +73,7 @@ struct MenuContent: View {
                             .transition(.opacity)
                     }
                     ForEach(model.music.speakers.filter { $0.isSelected || $0.id == model.music.stubborn }) { speaker in
-                        MusicSpeakerRow(music: model.music, speaker: speaker, highlight: $highlight)
+                        MusicSpeakerRow(model: model, speaker: speaker, highlight: $highlight)
                             .transition(.opacity)
                     }
                     ForEach(model.rooms.awaySpeakers) { speaker in

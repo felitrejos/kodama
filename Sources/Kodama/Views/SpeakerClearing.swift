@@ -43,7 +43,7 @@ struct SpeakerClearing: View {
                     let shape = speaker.spirit
                     let foot = CGPoint(x: Self.inset + row.centers[outputs.count + index], y: geometry.size.height - Self.floor)
                     MusicSpirit(
-                        music: model.music, speaker: speaker, unit: row.unit,
+                        model: model, speaker: speaker, unit: row.unit,
                         target: target(for: shape, foot: foot, unit: row.unit, others: outputs, row: row), highlight: $highlight)
                         .position(x: foot.x, y: foot.y - shape.ground * shape.side * row.unit / 2)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -52,7 +52,7 @@ struct SpeakerClearing: View {
                     let neighbours = shapes[max(index - 1, 0)...min(index + 1, shapes.count - 1)]
                     let tallest = neighbours.map(\.height).max() ?? 0
                     NameTag(
-                        name: names[index], x: Self.inset + row.centers[index],
+                        name: names[index], symbol: index < outputs.count ? nil : musicSpeakers[index - outputs.count].symbolName, x: Self.inset + row.centers[index],
                         bottom: geometry.size.height - Self.floor - tallest * row.unit - 6,
                         reserved: model.alignment.isOffered ? AlignButton.reservedSize : .zero)
                         .transition(.opacity)
@@ -218,18 +218,27 @@ struct Sway<Content: View>: View {
 /// A speaker's name over its spirit's head, kept inside the clearing and clear of Align.
 private struct NameTag: View {
     let name: String
+    /// Tells an AirPlay speaker from the others.
+    let symbol: String?
     let x: CGFloat
     let bottom: CGFloat
     let reserved: CGSize
 
     var body: some View {
         Placed(x: x, bottom: max(bottom, 30), reserved: reserved) {
-            Text(name)
-                .font(.system(size: 11, weight: .medium))
-                .lineLimit(1)
-                .padding(.horizontal, 9)
-                .frame(height: 22)
-                .glassEffect(.regular, in: .capsule)
+            HStack(spacing: 4) {
+                if let symbol {
+                    Image(systemName: symbol)
+                        .symbolRenderingMode(.monochrome)
+                        .font(.system(size: 9))
+                }
+                Text(name)
+                    .lineLimit(1)
+            }
+            .font(.system(size: 11, weight: .medium))
+            .padding(.horizontal, 9)
+            .frame(height: 22)
+            .glassEffect(.regular, in: .capsule)
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)

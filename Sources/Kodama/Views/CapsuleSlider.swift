@@ -7,6 +7,8 @@ struct CapsuleSlider: View {
     var isMuted = false
     /// Shown inside the left end; tapping it calls `onToggleMute`.
     var showsGlyph = false
+    /// Marks a speaker sound reaches over AirPlay.
+    var isAirPlay = false
     var onToggleMute: (() -> Void)?
     /// Told each new value, and the value the drag or swipe making it started from.
     let onChange: (_ value: Double, _ gestureStart: Double) -> Void
@@ -50,7 +52,7 @@ struct CapsuleSlider: View {
             )
             .overlay(alignment: .leading) {
                 if showsGlyph {
-                    MuteGlyph(isMuted: isMuted, level: value, action: toggleMute)
+                    MuteGlyph(isMuted: isMuted, level: value, isAirPlay: isAirPlay, action: toggleMute)
                 }
             }
         }
@@ -119,10 +121,12 @@ struct CapsuleSlider: View {
 /// about as wide as the slash, so the lowest level sits in its bubble as mute does. Only the
 /// waves move between levels: the speaker is always the three-wave symbol, cut after the
 /// waves the level shows. A muted slider's level is 0, so muting pulls the waves in to one
-/// as the slash replaces the speaker, and unmuting lets them out again.
+/// as the slash replaces the speaker, and unmuting lets them out again. Over AirPlay its symbol
+/// takes the speaker's place, whatever the level.
 private struct MuteGlyph: View {
     let isMuted: Bool
     let level: Double
+    let isAirPlay: Bool
     let action: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -131,11 +135,11 @@ private struct MuteGlyph: View {
             speaker("speaker.slash.fill")
                 .hidden()
                 .overlay(alignment: .leading) {
-                    speaker(isMuted ? "speaker.slash.fill" : "speaker.wave.3.fill")
+                    speaker(isMuted ? "speaker.slash.fill" : isAirPlay ? "airplayaudio" : "speaker.wave.3.fill")
                         .foregroundStyle(isMuted ? Color.red : Color.black.opacity(0.6))
                         .contentTransition(.symbolEffect(.replace))
                         .mask(alignment: .leading) {
-                            Rectangle().frame(width: Self.width(showing: CapsuleSlider.waves(at: level)))
+                            Rectangle().frame(width: isAirPlay ? Design.sliderHeight : Self.width(showing: CapsuleSlider.waves(at: level)))
                         }
                         .animation(Design.animation(reducingMotion: reduceMotion), value: CapsuleSlider.waves(at: level))
                 }

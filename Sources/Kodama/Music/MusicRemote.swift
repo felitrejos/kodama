@@ -23,6 +23,16 @@ struct MusicSpeaker: Identifiable, Equatable, Sendable {
         }
     }
 
+    var symbolName: String {
+        switch kind {
+        case .homePod: "homepod.fill"
+        case .tv: "tv"
+        case .appleTV: "appletv.fill"
+        case .airPortExpress: "airport.express"
+        default: "hifispeaker.fill"
+        }
+    }
+
     var spirit: SpiritShape {
         switch kind {
         case .homePod: .bookshelf
