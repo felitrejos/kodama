@@ -15,7 +15,7 @@
 
 <p align="center">
   <a href="https://github.com/felitrejos/kodama/actions/workflows/ci.yml"><img src="https://github.com/felitrejos/kodama/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <img src="https://img.shields.io/badge/macOS-27%2B-black" alt="macOS 27+">
+  <img src="https://img.shields.io/badge/macOS-26%2B-black" alt="macOS 26+">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
 </p>
 
@@ -69,7 +69,7 @@ spirit in a clearing: awake if it's playing, asleep if it isn't.
    **System Settings → Privacy & Security** and click **Open Anyway**.
 3. Allow Kodama to record system audio when macOS asks.
 
-Kodama needs macOS 27 or later.
+Kodama needs macOS 26 or later.
 
 ## Questions
 

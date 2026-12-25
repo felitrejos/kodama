@@ -7,6 +7,7 @@ What changed in each version of Kodama.
 - Apple Music's AirPlay speakers, like a HomePod, can stand in the clearing too. Wake one and
   Music plays there along with your Mac, kept in step by macOS. Turn it on in Settings, under
   Speakers.
+- Kodama runs on macOS 26 again.
 - Settings lists every speaker you've used. Hide one from the menu, or forget one you no longer
   have.
 - Kodama always remembers who played with each set of speakers, so that setting is gone.
