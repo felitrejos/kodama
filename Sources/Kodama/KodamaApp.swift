@@ -1,4 +1,6 @@
 import AppKit
+import Sprue
+import SprueUpdates
 
 @main
 enum Entry {
@@ -46,7 +48,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var update: GlassWindow?
     private var stage: OpeningStage?
     private var guide: Guide?
-    private lazy var updater = Updater(show: { [weak self] in self?.openUpdate(focused: $0) }, close: { [weak self] in self?.update?.close() })
+    private lazy var updater = Updater(app: "Kodama", show: { [weak self] in self?.openUpdate(focused: $0) }, close: { [weak self] in self?.update?.close() })
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.mainMenu = mainMenu
@@ -135,7 +137,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// An update Kodama found by itself shows up without taking the keyboard from you.
     private func openUpdate(focused: Bool) {
         let size = updater.status.step.size
-        let window = update ?? GlassWindow(size: size, controls: [], content: UpdateView(status: updater.status).environment(\.appearsActive, true))
+        let window = update ?? GlassWindow(size: size, controls: [], content: SoftwareUpdate(status: updater.status).environment(\.appearsActive, true))
         window.resize(to: size)
         update = window
         if focused {

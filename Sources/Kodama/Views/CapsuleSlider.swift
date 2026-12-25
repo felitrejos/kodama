@@ -1,3 +1,4 @@
+import Sprue
 import SwiftUI
 
 /// A Control Center style volume slider: a thick capsule that fills from the left. When it

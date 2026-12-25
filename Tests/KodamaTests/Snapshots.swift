@@ -1,5 +1,6 @@
 import AppKit
 import KodamaCore
+import Sprue
 import SwiftUI
 import Testing
 
@@ -130,15 +131,15 @@ struct Snapshots {
         window.makeKeyAndOrderFront(nil)
         defer { window.close() }
         try await Task.sleep(for: .milliseconds(600))
-        window.sendEvent(Hand.scroll(.began, x: 10))
+        window.scroll(.began, x: 10)
         for step in 1...6 {
-            window.sendEvent(Hand.scroll(.changed, x: 45))
+            window.scroll(.changed, x: 45)
             try await Task.sleep(for: .milliseconds(60))
             if step.isMultiple(of: 2) {
                 try capture(window, as: "swipe-\(step / 2)")
             }
         }
-        window.sendEvent(Hand.scroll(.ended, x: 0))
+        window.scroll(.ended, x: 0)
         try await Task.sleep(for: .milliseconds(160))
         try capture(window, as: "swipe-4")
         try await Task.sleep(for: .milliseconds(600))
@@ -189,7 +190,7 @@ struct Snapshots {
         for (name, step) in steps {
             let status = UpdateStatus(step: step)
             status.progress = 0.62
-            let window = GlassWindow(size: step.size, controls: [], content: UpdateView(status: status).environment(\.appearsActive, true).environment(\.forestTime, Self.noon))
+            let window = GlassWindow(size: step.size, controls: [], content: SoftwareUpdate(status: status).environment(\.appearsActive, true).environment(\.forestTime, Self.noon))
             window.makeKeyAndOrderFront(nil)
             try await Task.sleep(for: .milliseconds(700))
             try capture(window, as: "update-\(name)")

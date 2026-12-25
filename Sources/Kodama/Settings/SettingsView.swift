@@ -1,4 +1,4 @@
-import ServiceManagement
+import Sprue
 import SwiftUI
 
 /// The sections of Settings.
@@ -312,37 +312,6 @@ private struct GeneralPane: View {
                     .accessibilityLabel("Play the welcome again")
             }
         }
-    }
-}
-
-/// Whether Kodama opens when you log in, as macOS has it.
-struct LoginItem: View {
-    @State private var status = SMAppService.mainApp.status
-    @State private var failure: String?
-
-    var body: some View {
-        SettingRow(title: "Open at login", help: failure ?? (status == .requiresApproval ? "macOS needs your approval in Login Items." : nil)) {
-            if status == .requiresApproval {
-                Button("Open Login Items") {
-                    SMAppService.openSystemSettingsLoginItems()
-                }
-            } else {
-                SettingSwitch(title: "Open at login", isOn: Binding(get: { status == .enabled }, set: set))
-            }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            status = SMAppService.mainApp.status
-        }
-    }
-
-    private func set(_ isOn: Bool) {
-        do {
-            try isOn ? SMAppService.mainApp.register() : SMAppService.mainApp.unregister()
-            failure = nil
-        } catch {
-            failure = error.localizedDescription
-        }
-        status = SMAppService.mainApp.status
     }
 }
 
