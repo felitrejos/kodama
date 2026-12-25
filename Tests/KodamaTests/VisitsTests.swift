@@ -1,3 +1,5 @@
+import AppKit
+import CoreAudio
 import Testing
 
 @MainActor
@@ -63,6 +65,78 @@ struct VisitsTests {
         model.rooms.setVolume(0.2, for: speakers)
         model.rooms.followOutputLevel()
         #expect(turns == 2, "Its own slider needs no answer")
+    }
+
+    @Test func aSpeakersFirstLevelIsNoTurnOfTheVolume() throws {
+        let display = PreviewData.display, klipsch = PreviewData.klipsch
+        let model = KodamaModel(previewOutputs: [display, klipsch], apps: [], settings: KodamaSettings(), defaultOutputID: display.id)
+        var turns = 0
+        model.rooms.volumeTurned = { turns += 1 }
+        model.rooms.rememberBalance()
+        model.devices.note(volume: 0.5, muted: false, of: display.id)
+        model.rooms.followOutputLevel()
+        #expect(turns == 0, "It was only read for the first time")
+        try model.devices.makeDefault(klipsch)
+        #expect(model.devices.defaultOutput == klipsch)
+        model.devices.note(volume: 0.2, muted: false, of: klipsch.id)
+        model.rooms.followOutputLevel()
+        #expect(turns == 0, "Another speaker's level says nothing about the keys")
+    }
+
+    @Test func anInterruptedPeekIsLetGo() {
+        weak var gone: Peek?
+        do {
+            let peek = Peek(id: "klipsch", name: "Klipsch", shape: .tower, menuBarHeight: 37, isStill: false)
+            play(peek, 0.5)
+            gone = peek
+        }
+        #expect(gone == nil)
+    }
+
+    /// Visits on a made-up screen, with these speakers there from the start.
+    private func visits(_ outputs: [AudioDevice], here: Set<String> = [], settings: KodamaSettings = KodamaSettings()) -> (KodamaModel, Visits) {
+        var settings = settings
+        settings.ticks = Set(outputs.map(\.uid))
+        let model = KodamaModel(previewOutputs: outputs, apps: [], settings: settings, defaultOutputID: outputs.first?.id)
+        let screen = NSRect(x: 0, y: 0, width: 1512, height: 982)
+        let visits = Visits(store: model.store, devices: model.devices, rooms: model.rooms, here: here) {
+            Visits.Spot(screen: screen, menuBarHeight: 33, icon: NSRect(x: 1140, y: 949, width: 24, height: 33))
+        } landed: {}
+        return (model, visits)
+    }
+
+    @Test func aSpeakerThatConnectsIsGreetedUnlessItComesAndGoesWithYourPicks() {
+        let airPlay = AudioDevice(id: 31, uid: "airplay", name: "Bedroom", transport: .airPlay, outputChannels: 2, inputChannels: 0)
+        let (_, visits) = visits([airPlay, PreviewData.speakers, PreviewData.klipsch], here: ["speakers"])
+        visits.outputsChanged()
+        #expect(visits.peek?.spirit.id == "klipsch")
+        visits.leave()
+        #expect(visits.peek == nil)
+        visits.outputsChanged()
+        #expect(visits.peek == nil, "Greeted once")
+    }
+
+    @Test func spiritsStayInWhenYouSaySoOrSomethingElseIsOn() {
+        var kept = KodamaSettings()
+        kept.letsSpiritsOut = false
+        for (settings, isTaken) in [(kept, false), (KodamaSettings(), true)] {
+            let (_, visits) = visits([PreviewData.speakers], settings: settings)
+            visits.isTaken = { isTaken }
+            visits.outputsChanged()
+            visits.volumeTurned()
+            #expect(visits.peek == nil && visits.chorus == nil)
+        }
+    }
+
+    @Test(arguments: [1, 4, 12]) func turningTheVolumeAgainKeepsTheSpiritsOut(count: Int) {
+        let outputs = (1...count).map { AudioDevice(id: AudioObjectID(40 + $0), uid: "\($0)", name: "Speaker \($0)", transport: .bluetooth, outputChannels: 2, inputChannels: 0) }
+        let (_, visits) = visits(outputs, here: Set(outputs.map(\.uid)))
+        visits.volumeTurned()
+        let chorus = visits.chorus
+        #expect(chorus?.singers.isEmpty == false)
+        visits.volumeTurned()
+        #expect(visits.chorus === chorus)
+        visits.leave()
     }
 
     @Test(arguments: [false, true]) func awakeSpiritsHangInUntilTheVolumeHasBeenStill(isStill: Bool) throws {

@@ -12,15 +12,31 @@ struct Groove: Equatable {
     /// How much a spirit gives on each beat, 0 to 1.
     let landing: Double
 
+    /// How many beats it takes from one side to the other. Every beat would be a jitter in
+    /// fast music.
+    private var sides: Double {
+        period < 0.42 ? 2 : 1
+    }
+
     static func following(period: Double, beat: Date) -> Groove {
         Groove(period: period, beat: beat, landing: 1)
+    }
+
+    /// The same groove counted from another of its beats, so that at `time` a spirit is as near
+    /// as it can be to where `other` has it. Which beat was heard last says nothing about sides.
+    func keepingSides(of other: Groove, at time: Date) -> Groove {
+        let ahead = (rocks(at: time) - other.rocks(at: time)).remainder(dividingBy: 1)
+        return Groove(period: period, beat: beat + (ahead * 2 * sides).rounded() * period, landing: landing)
+    }
+
+    /// How often it has gone there and back.
+    private func rocks(at time: Date) -> Double {
+        time.timeIntervalSince(beat) / period / (2 * sides)
     }
 
     /// Where a spirit is `lag` rocks behind, -1 to 1 from side to side, and how far down.
     func pose(at time: Date, lag: Double) -> (sway: Double, dip: Double) {
         let beats = time.timeIntervalSince(beat) / period
-        // Every beat would be a jitter in fast music.
-        let sides = period < 0.42 ? 2.0 : 1
         let since = beats - lag * 2 * sides
         let phase = since - since.rounded(.down)
         return (cos(since / sides * .pi), landing * exp(-phase * 5) * (1 - exp(-phase * 40)))
@@ -36,6 +52,7 @@ struct Dance: Equatable {
     private var changed = Date.distantPast
 
     mutating func turn(to groove: Groove, at time: Date) {
+        let groove = groove.keepingSides(of: self.groove, at: time)
         guard groove != self.groove else {
             return
         }

@@ -6,8 +6,10 @@ struct ChorusView: View {
     let looks: [String: Look]
 
     /// Room for each spirit.
-    static let width: CGFloat = 104
+    static let width: CGFloat = 124
     static let height: CGFloat = 200
+    /// What a wide hat may take beside the outer ones.
+    static let brim: CGFloat = 24
     /// What a hat adds below a head.
     private static let hatRoom: CGFloat = 34
 
@@ -24,13 +26,14 @@ struct ChorusView: View {
                         spirit(singer)
                             .opacity(chorus.isStill ? chorus.presence.value : 1)
                         meter(singer)
-                            .scaleEffect(0.86 + 0.14 * chorus.presence.value)
+                            .scaleEffect(chorus.isStill ? 1 : 0.86 + 0.14 * chorus.presence.value)
                             .opacity(chorus.presence.value)
                             .position(x: Self.width / 2, y: line + Self.meterSize.height / 2)
                     }
                     .frame(width: Self.width, height: Self.height)
                 }
             }
+            .padding(.horizontal, Self.brim)
         }
         .environment(\.colorScheme, .dark)
         .accessibilityHidden(true)

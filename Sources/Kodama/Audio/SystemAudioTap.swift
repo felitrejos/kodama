@@ -1,7 +1,7 @@
 import CoreAudio
 import Foundation
 
-/// A muted Core Audio process tap. Apps keep playing, but nothing they play reaches the
+/// A Core Audio process tap, muted unless it only overhears. Apps keep playing, but nothing they play reaches the
 /// speakers directly; Kodama replays the captured audio through every output with its own delay.
 /// Destroying the tap, or Kodama quitting, unmutes them again.
 ///
@@ -14,24 +14,31 @@ final class SystemAudioTap {
     /// Everything the Mac plays, except Kodama and `excluded`.
     static func everything(excluding excluded: [AudioObjectID] = []) throws -> SystemAudioTap {
         let description = CATapDescription(stereoGlobalTapButExcludeProcesses: try ownProcessList() + excluded)
+        description.muteBehavior = .muted
         return try SystemAudioTap(description: description, name: "Kodama system audio")
     }
 
     /// Everything the Mac plays, except Kodama, left to play as it does.
     static func overhearing() throws -> SystemAudioTap {
-        let description = CATapDescription(stereoGlobalTapButExcludeProcesses: try ownProcessList())
-        return try SystemAudioTap(description: description, name: "Kodama beat", mutes: false)
+        try SystemAudioTap(description: overhearing(allBut: ownProcessList()), name: "Kodama beat")
+    }
+
+    static func overhearing(allBut excluded: [AudioObjectID]) -> CATapDescription {
+        let description = CATapDescription(stereoGlobalTapButExcludeProcesses: excluded)
+        description.muteBehavior = .unmuted
+        return description
     }
 
     /// Only what these processes play, mixed to stereo.
     static func app(_ processes: [AudioObjectID], name: String) throws -> SystemAudioTap {
-        try SystemAudioTap(description: CATapDescription(stereoMixdownOfProcesses: processes), name: "Kodama \(name)")
+        let description = CATapDescription(stereoMixdownOfProcesses: processes)
+        description.muteBehavior = .muted
+        return try SystemAudioTap(description: description, name: "Kodama \(name)")
     }
 
-    private init(description: CATapDescription, name: String, mutes: Bool = true) throws {
+    private init(description: CATapDescription, name: String) throws {
         description.name = name
         description.isPrivate = true
-        description.muteBehavior = mutes ? .muted : .unmuted
 
         var tapID = AudioObjectID(kAudioObjectUnknown)
         try check(AudioHardwareCreateProcessTap(description, &tapID), "Creating the \(name) tap")

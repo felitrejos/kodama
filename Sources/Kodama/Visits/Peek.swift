@@ -22,9 +22,9 @@ final class Peek {
     let unit: Double
     /// How high the top of the screen is above its name, in the spirits' units.
     let ceiling: Double
-    @ObservationIgnored private let isStill: Bool
+    let isStill: Bool
     @ObservationIgnored private var time = 0.0
-    @ObservationIgnored private var cues: [(time: Double, action: () -> Void)] = []
+    @ObservationIgnored private var cues: [(time: Double, action: (Peek) -> Void)] = []
     @ObservationIgnored private var glance: (x: Double, y: Double)?
 
     /// Room between the menu bar and its head once it stands.
@@ -45,24 +45,24 @@ final class Peek {
         guard !isStill else {
             step = .standing
             tag.target = 1
-            after(2.6) { [self] in
-                step = .leaving
-                tag.target = 0
+            after(2.6) {
+                $0.step = .leaving
+                $0.tag.target = 0
             }
-            after(3.2) { [self] in step = .over }
+            after(3.2) { $0.step = .over }
             return
         }
         spirit.hang(from: ceiling)
         glance = (-7, 0)
-        after(0.1) { [self] in spirit.peek(brim + 0.35) }
-        after(0.75) { [self] in glance = (7, 0) }
-        after(1.25) { [self] in
-            glance = nil
-            tag.target = 1
+        after(0.1) { $0.spirit.peek(brim + 0.35) }
+        after(0.75) { $0.glance = (7, 0) }
+        after(1.25) {
+            $0.glance = nil
+            $0.tag.target = 1
         }
-        after(1.65) { [self] in
-            step = .falling
-            spirit.letGo()
+        after(1.65) {
+            $0.step = .falling
+            $0.spirit.letGo()
         }
     }
 
@@ -73,7 +73,7 @@ final class Peek {
         time += elapsed
         let due = cues.filter { $0.time <= time }
         cues.removeAll { $0.time <= time }
-        due.forEach { $0.action() }
+        due.forEach { $0.action(self) }
 
         let slice = elapsed / 4
         for _ in 0..<4 {
@@ -97,19 +97,19 @@ final class Peek {
     private func land() {
         step = .standing
         dip.velocity = 5
-        after(1.5) { [self] in
-            spirit.hop(strength: 0.15)
-            dip.velocity = 2
+        after(1.5) {
+            $0.spirit.hop(strength: 0.15)
+            $0.dip.velocity = 2
         }
-        after(1.75) { [self] in
-            step = .leaving
-            tag.target = 0
-            flight = 0
+        after(1.75) {
+            $0.step = .leaving
+            $0.tag.target = 0
+            $0.flight = 0
         }
-        after(1.75 + Self.flightTime) { [self] in step = .over }
+        after(1.75 + Self.flightTime) { $0.step = .over }
     }
 
-    private func after(_ delay: Double, _ action: @escaping () -> Void) {
+    private func after(_ delay: Double, _ action: @escaping (Peek) -> Void) {
         cues.append((time + delay, action))
     }
 }

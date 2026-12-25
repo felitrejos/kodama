@@ -7,15 +7,23 @@ final class Visits {
     private let store: SettingsStore
     private let devices: Devices
     private let rooms: Rooms
-    private let menuBar: MenuBarController
+    private let spot: () -> Spot?
+    private let landed: () -> Void
     private var returns: Returns
     private var waiting: [AudioDevice] = []
-    private var chorus: Chorus?
+    private(set) var peek: Peek?
+    private(set) var chorus: Chorus?
     private var window: NSWindow?
     private var frames: FrameLoop?
-    private var wakeObserver: NSObjectProtocol?
     /// Whether something else has the stage.
     var isTaken: () -> Bool = { false }
+
+    /// Where the menu bar icon is.
+    struct Spot {
+        let screen: NSRect
+        let menuBarHeight: CGFloat
+        let icon: NSRect
+    }
 
     /// How far from the icon a spirit hangs, and the room it needs to its sides.
     private static let reach: CGFloat = 84
@@ -23,15 +31,21 @@ final class Visits {
     /// What macOS shows of the volume takes this much of the screen's top right corner.
     private static let volumeDisplayWidth: CGFloat = 320
 
-    init(store: SettingsStore, devices: Devices, rooms: Rooms, menuBar: MenuBarController) {
+    /// - Parameters:
+    ///   - here: The UIDs of the speakers that are no news.
+    ///   - landed: Told when a spirit has reached the icon.
+    init(store: SettingsStore, devices: Devices, rooms: Rooms, here: Set<String>, spot: @escaping () -> Spot?, landed: @escaping () -> Void) {
         self.store = store
         self.devices = devices
         self.rooms = rooms
-        self.menuBar = menuBar
-        returns = Returns(here: Set(devices.outputs.map(\.uid)))
-        wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated {
-                self?.returns.wake(at: .now)
+        self.spot = spot
+        self.landed = landed
+        returns = Returns(here: here)
+        for wake in [NSWorkspace.didWakeNotification, NSWorkspace.screensDidWakeNotification] {
+            _ = NSWorkspace.shared.notificationCenter.addObserver(forName: wake, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.returns.wake(at: .now)
+                }
             }
         }
     }
@@ -49,28 +63,26 @@ final class Visits {
 
     /// You turned the sound up or down.
     func volumeTurned() {
-        let levels = rooms.levels
-        guard store.settings.letsSpiritsOut, !isTaken(), chorus?.take(levels) != true else {
+        guard store.settings.letsSpiritsOut, !isTaken(), let spot = spot() else {
+            return
+        }
+        let width = ChorusView.width
+        let right = min(spot.icon.midX + width / 2, spot.screen.maxX - Self.volumeDisplayWidth)
+        let levels = Array(rooms.levels.prefix(max(Int((right - spot.screen.minX) / width), 0)))
+        guard !levels.isEmpty, chorus?.take(levels) != true else {
             return
         }
         if chorus != nil {
             end()
         }
-        guard window == nil, let screen = menuBar.screen, let icon = menuBar.iconFrame else {
+        guard window == nil else {
             return
         }
-        let width = ChorusView.width
-        let right = min(icon.midX + width / 2, screen.frame.maxX - Self.volumeDisplayWidth)
-        let shown = levels.prefix(Int((right - screen.frame.minX) / width))
-        guard !shown.isEmpty else {
-            return
-        }
-        let chorus = Chorus(
-            Array(shown), menuBarHeight: screen.frame.maxY - screen.visibleFrame.maxY,
-            isStill: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
-        let frame = NSRect(
-            x: right - width * CGFloat(shown.count), y: screen.frame.maxY - ChorusView.height, width: width * CGFloat(shown.count), height: ChorusView.height)
-        let looks = Dictionary(uniqueKeysWithValues: shown.map { ($0.speaker.uid, store.settings.look(of: $0.speaker.uid)) })
+        let chorus = Chorus(levels, menuBarHeight: spot.menuBarHeight, isStill: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+        let across = width * CGFloat(levels.count)
+        let frame = NSRect(x: right - across, y: spot.screen.maxY - ChorusView.height, width: across, height: ChorusView.height)
+            .insetBy(dx: -ChorusView.brim, dy: 0)
+        let looks = Dictionary(uniqueKeysWithValues: levels.map { ($0.speaker.uid, store.settings.look(of: $0.speaker.uid)) })
         show(ChorusView(chorus: chorus, looks: looks), in: frame) { [weak self] elapsed in
             chorus.advance(by: elapsed)
             if chorus.isOver {
@@ -92,30 +104,31 @@ final class Visits {
             return
         }
         let output = waiting.removeFirst()
-        guard !isTaken(), let screen = menuBar.screen, let icon = menuBar.iconFrame else {
+        guard !isTaken(), let spot = spot() else {
             return greetNext()
         }
-        let menuBarHeight = screen.frame.maxY - screen.visibleFrame.maxY
+        let (screen, icon) = (spot.screen, spot.icon)
         let peek = Peek(
-            id: output.uid, name: store.settings.name(of: output), shape: output.spirit, menuBarHeight: menuBarHeight,
+            id: output.uid, name: store.settings.name(of: output), shape: output.spirit, menuBarHeight: spot.menuBarHeight,
             isStill: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
         // Towards the middle of the screen, where there's room.
-        let x = icon.midX - screen.frame.midX > 0 ? icon.midX - Self.reach : icon.midX + Self.reach
+        let x = icon.midX > screen.midX ? icon.midX - Self.reach : icon.midX + Self.reach
         let left = min(x, icon.midX) - Self.room
         let frame = NSRect(x: left, y: 0, width: abs(icon.midX - x) + 2 * Self.room, height: peek.ceiling * peek.unit + 60)
-            .offsetBy(dx: 0, dy: screen.frame.maxY - peek.ceiling * peek.unit - 60)
-        let spot = CGRect(x: icon.midX - 9 - frame.minX, y: screen.frame.maxY - icon.midY - 9, width: 18, height: 18)
-        show(PeekView(peek: peek, look: store.settings.look(of: output.uid), x: x - frame.minX, icon: spot), in: frame) { [weak self] elapsed in
+            .offsetBy(dx: 0, dy: screen.maxY - peek.ceiling * peek.unit - 60)
+        let target = CGRect(x: icon.midX - 9 - frame.minX, y: screen.maxY - icon.midY - 9, width: 18, height: 18)
+        show(PeekView(peek: peek, look: store.settings.look(of: output.uid), x: x - frame.minX, icon: target), in: frame) { [weak self] elapsed in
             peek.advance(by: elapsed)
             guard peek.step == .over else {
                 return
             }
             self?.end()
             if peek.flight != nil {
-                self?.menuBar.bounceIcon()
+                self?.landed()
             }
             self?.greetNext()
         }
+        self.peek = peek
     }
 
     private func show(_ content: some View, in frame: NSRect, advance: @escaping (Double) -> Void) {
@@ -138,6 +151,7 @@ final class Visits {
     }
 
     private func end() {
+        peek = nil
         chorus = nil
         frames?.stop()
         frames = nil

@@ -33,7 +33,7 @@ final class KodamaModel {
         alignment = Alignment(store: store, rooms: rooms, mixer: mixer, engines: engines, problems: problems)
         soundMenu = SoundMenuDriver(store: store, rooms: rooms, problems: problems, status: kodamaOutputStatus)
         self.music = MusicSpeakers(store: store, remote: music)
-        beats = BeatListener(store: store, devices: devices, rooms: rooms, engines: engines)
+        beats = BeatListener(store: store, devices: devices, rooms: rooms, mixer: mixer, engines: engines)
     }
 
     /// Kodama on this Mac's audio, with the settings saved last time.

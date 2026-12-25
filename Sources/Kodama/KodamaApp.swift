@@ -70,7 +70,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func letSpiritsOut(from menuBar: MenuBarController) {
-        let visits = Visits(store: model.store, devices: model.devices, rooms: model.rooms, menuBar: menuBar)
+        let visits = Visits(store: model.store, devices: model.devices, rooms: model.rooms, here: Set(model.devices.outputs.map(\.uid))) { [weak menuBar] in
+            guard let screen = menuBar?.screen, let icon = menuBar?.iconFrame else {
+                return nil
+            }
+            return Visits.Spot(screen: screen.frame, menuBarHeight: screen.frame.maxY - screen.visibleFrame.maxY, icon: icon)
+        } landed: { [weak menuBar] in
+            menuBar?.bounceIcon()
+        }
         visits.isTaken = { [weak self, weak menuBar] in menuBar?.isOpen == true || self?.stage != nil || self?.guide != nil }
         menuBar.opens = { [weak visits] in visits?.leave() }
         model.outputsChanged = { [weak visits] in visits?.outputsChanged() }

@@ -59,7 +59,7 @@ struct AppRow: View {
             Menu("Play Through") {
                 RouteMenu(model: model, app: app)
             }
-            if model.devices.ownSpeakers != nil {
+            if model.rooms.ownSpeakers != nil || model.mixer.isInstant(app) {
                 Toggle("Play Instantly", systemImage: "bolt", isOn: Binding(
                     get: { model.mixer.isInstant(app) },
                     set: { model.mixer.setInstant($0, for: app) }))
@@ -71,10 +71,9 @@ struct AppRow: View {
 
     /// Where the app plays, if not wherever the Mac does.
     private var place: String? {
-        if model.mixer.isInstant(app) {
-            return "Instantly on your Mac"
+        model.mixer.route(for: app).map { route in
+            model.mixer.isInstant(app) ? "Instantly on your Mac" : "On \(model.store.settings.name(of: route))"
         }
-        return model.mixer.route(for: app).map { "On \(model.store.settings.name(of: $0))" }
     }
 
     private func toggleMute() {

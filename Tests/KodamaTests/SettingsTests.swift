@@ -126,6 +126,36 @@ struct SettingsTests {
         #expect(loaded.mutedApps == ["Silent"])
     }
 
+    @Test func everySettingIsSaved() throws {
+        var settings = KodamaSettings()
+        settings.ticks = ["a"]
+        settings.lastTogether = ["a", "b"]
+        settings.speakerNames = ["a": "A"]
+        settings.setups = [Setup(connected: ["a"], ticks: ["a"], volumes: ["a": 0.5])]
+        settings.lastConnected = ["a"]
+        settings.listensForSync = false
+        settings.showsMusicSpeakers = true
+        settings.showsRope = true
+        settings.letsSpiritsOut = false
+        settings.hearsApps = true
+        settings.hasSeenOpening = true
+        settings.alignments = [SpeakerSet(speakers: ["a", "b"])]
+        settings.hiddenOutputs = ["c"]
+        settings.looks = ["a": Look(name: "Mine", hat: .mushroom)]
+        settings.appVolumes = ["Dia": 0.4]
+        settings.mutedApps = ["Zoom"]
+        settings.appRoutes = ["Dia": "a"]
+        settings.instantApps = ["Klack"]
+        settings.hiddenApps = ["Music"]
+        settings.kodamaVolumes = ["a": 0.3]
+        settings.kodamaMutes = ["b"]
+        settings.skippedDriverVersion = "1"
+        for (field, unset) in zip(Mirror(reflecting: settings).children, Mirror(reflecting: KodamaSettings()).children) {
+            #expect("\(field.value)" != "\(unset.value)", "Set \(field.label ?? "it") here too")
+        }
+        #expect(try JSONDecoder().decode(KodamaSettings.self, from: JSONEncoder().encode(settings)) == settings)
+    }
+
     @Test func aNewLaunchForgetsWhatWasSetForAHiddenApp() throws {
         var settings = KodamaSettings()
         settings.hiddenApps = ["Hidden"]

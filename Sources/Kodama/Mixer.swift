@@ -217,7 +217,7 @@ final class Mixer {
     /// The speaker an app was sent to, if it's connected.
     func route(for app: AudioApp) -> AudioDevice? {
         if isInstant(app) {
-            return devices.ownSpeakers
+            return rooms.ownSpeakers
         }
         guard let uid = store.settings.appRoutes[app.id] else {
             return nil
@@ -326,13 +326,15 @@ final class Mixer {
         scheduleRelease(of: app)
     }
 
-    /// Plays an app right away on the Mac's own speakers, or back wherever Kodama plays.
+    /// Plays an app right away on the Mac's own speakers, or back where it played before.
     func setInstant(_ isInstant: Bool, for app: AudioApp) {
-        setRoute(nil, for: app)
         if isInstant {
             store.settings.instantApps.insert(app.id)
-            changed(.engines)
+        } else {
+            store.settings.instantApps.remove(app.id)
         }
+        changed(.engines)
+        scheduleRelease(of: app)
     }
 
     /// Hides an app from the menu and puts it back to normal, so Kodama leaves it alone.

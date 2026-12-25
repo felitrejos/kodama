@@ -130,6 +130,11 @@ final class Rooms {
         devices.listedOutputs.filter(isTicked)
     }
 
+    /// The Mac's own speakers, or headphones plugged into it while those are what plays.
+    var ownSpeakers: AudioDevice? {
+        (activeOutputs + devices.outputs).first { $0.transport == .builtIn }
+    }
+
     /// The speakers playing in sync, or nil while one speaker plays on its own.
     var outputsInSync: [AudioDevice]? {
         let active = activeOutputs

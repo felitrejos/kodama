@@ -16,7 +16,7 @@ struct PeekView: View {
         ZStack(alignment: .topLeading) {
             Color.clear
             NamePlate(name: peek.spirit.name)
-                .scaleEffect(0.86 + 0.14 * peek.tag.value)
+                .scaleEffect(peek.isStill ? 1 : 0.86 + 0.14 * peek.tag.value)
                 .opacity(peek.tag.value)
                 .position(x: x, y: floor + Self.tagHeight / 2)
             spirit(standingAt: floor)

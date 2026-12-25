@@ -260,13 +260,13 @@ struct Snapshots {
     }
 
     @Test func chorus() async throws {
-        let cast = [(PreviewData.klipsch, 0.7), (PreviewData.airPods, 0.35), (PreviewData.speakers, 0.5)]
-        let looks = ["klipsch": Look(rope: .indigo, hat: .mushroom), "speakers": Look(wood: .birch, hat: .sprout)]
+        let cast = [(PreviewData.klipsch, 0.7), (PreviewData.airPods, 0.35), (PreviewData.speakers, 0.5), (PreviewData.airPodsMax, 0.9), (PreviewData.display, 0.2)]
+        let looks = Dictionary(uniqueKeysWithValues: cast.map { ($0.0.uid, Look(hat: .mushroom)) })
         func levels(_ share: Double, isMuted: Bool = false) -> [Chorus.Level] {
             cast.map { Chorus.Level(speaker: $0.0, volume: $0.1 * share, isMuted: isMuted) }
         }
         let chorus = Chorus(levels(1), menuBarHeight: 37, isStill: false)
-        let window = NSWindow(contentRect: NSRect(x: 200, y: 500, width: 3 * ChorusView.width, height: ChorusView.height), styleMask: .borderless, backing: .buffered, defer: false)
+        let window = NSWindow(contentRect: NSRect(x: 200, y: 500, width: 5 * ChorusView.width + 2 * ChorusView.brim, height: ChorusView.height), styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.backgroundColor = NSColor(srgbRed: 0.36, green: 0.46, blue: 0.62, alpha: 1)
         window.contentView = NSHostingView(rootView: ChorusView(chorus: chorus, looks: looks))

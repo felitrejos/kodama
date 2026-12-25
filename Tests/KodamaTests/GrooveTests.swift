@@ -32,6 +32,51 @@ struct GrooveTests {
         #expect(steps[90...150].max()! > 0.09, "It follows the beat")
     }
 
+    /// The beat is found again every second, counted from whichever one was heard last.
+    @Test(arguments: [0.345, 0.4, 0.4286, 0.4688, 0.5, 0.6, 0.6667, 0.7143, 0.9]) func hearingTheSameBeatAgainKeepsItRocking(period: Double) {
+        var dance = Dance()
+        var sides: [Double] = []
+        var next = 0
+        for frame in 0..<1_200 {
+            let time = start + Double(frame) / 60
+            if frame.isMultiple(of: 60) {
+                let beats = (time.timeIntervalSince(start) / period).rounded(.down)
+                dance.turn(to: .following(period: period, beat: start + beats * period), at: time)
+            }
+            while start + Double(next) * period <= time {
+                let pose = dance.pose(at: start + Double(next) * period, lag: 0)
+                if frame > 60 {
+                    sides.append(pose.sway)
+                }
+                next += 1
+            }
+        }
+        let far = sides.filter { abs($0) > 0.95 }
+        #expect(far.count >= (period < 0.42 ? sides.count / 2 : sides.count))
+        #expect(zip(far, far.dropFirst()).allSatisfy { $0 * $1 < 0 }, "One side, then the other")
+    }
+
+    /// Listening beside what plays could bring up macOS's question, and keeps the speaker awake.
+    @MainActor
+    @Test(.timeLimit(.minutes(1)), arguments: [(true, true), (false, true), (true, false)])
+    func itOverhearsOnlyWhatPlaysAndOnlyOnceAllowed(isAllowed: Bool, isPlaying: Bool) async throws {
+        var settings = KodamaSettings()
+        settings.hearsApps = isAllowed
+        let app = AudioApp(id: "Dia", name: "Dia", bundleURL: nil, processes: [7], isPlaying: isPlaying)
+        let model = KodamaModel(previewOutputs: [PreviewData.speakers], apps: [app], settings: settings, defaultOutputID: PreviewData.speakers.id)
+        struct Refused: Error {}
+        var asked: [AudioDevice] = []
+        let listener = BeatListener(store: model.store, devices: model.devices, rooms: model.rooms, mixer: model.mixer, engines: model.engines) { output in
+            asked.append(output)
+            throw Refused()
+        }
+        listener.setListens(true)
+        try await Task.sleep(for: .milliseconds(200))
+        listener.setListens(false)
+        #expect(asked == (isAllowed && isPlaying ? [PreviewData.speakers] : []))
+        #expect(SystemAudioTap.overhearing(allBut: []).muteBehavior == .unmuted, "What it overhears still plays")
+    }
+
     @Test func unalignedSpeakersRockApart() {
         let groove = Groove.following(period: 0.5, beat: start)
         #expect(abs(groove.pose(at: start, lag: 0.5).sway + 1) < 1e-6, "Half a rock behind is the other side")

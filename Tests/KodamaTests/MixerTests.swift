@@ -123,6 +123,19 @@ struct MixerTests {
         #expect(own.mixer.visibleApps.contains { $0.name == "Dia" })
     }
 
+    @Test func anInstantAppStaysInHeadphonesPluggedIntoTheMac() throws {
+        let wired = AudioDevice(id: 21, uid: "wired", name: "External Headphones", transport: .builtIn, outputChannels: 2, inputChannels: 0)
+        let cases: [(ticks: Set<String>, defaultOutput: AudioDevice)] = [(["wired"], wired), (["wired", "klipsch"], PreviewData.klipsch)]
+        for (ticks, defaultOutput) in cases {
+            var settings = KodamaSettings()
+            settings.ticks = ticks
+            settings.instantApps = ["Dia"]
+            let model = KodamaModel(previewOutputs: [PreviewData.speakers, wired, PreviewData.klipsch], apps: PreviewData.apps, settings: settings, defaultOutputID: defaultOutput.id)
+            let dia = try app("Dia", in: model)
+            #expect(model.mixer.route(for: dia) == wired)
+        }
+    }
+
     @Test func choosingASpeakerEndsInstant() throws {
         let model = PreviewData.model()
         let zoom = try app("Zoom", in: model)
@@ -131,9 +144,12 @@ struct MixerTests {
         model.mixer.setRoute(PreviewData.klipsch, for: zoom)
         #expect(!model.mixer.isInstant(zoom))
         #expect(model.mixer.route(for: zoom) == PreviewData.klipsch)
+        var changes: [AudioChange] = []
+        model.mixer.changed = { changes.append($0) }
         model.mixer.setInstant(true, for: zoom)
+        #expect(changes == [.engines] && model.mixer.route(for: zoom) == PreviewData.speakers)
         model.mixer.setInstant(false, for: zoom)
-        #expect(model.mixer.route(for: zoom) == nil)
+        #expect(model.mixer.route(for: zoom) == PreviewData.klipsch, "Back where it played before")
         model.mixer.setInstant(true, for: zoom)
         model.mixer.hide(zoom)
         #expect(!model.mixer.isInstant(zoom))

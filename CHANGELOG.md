@@ -9,8 +9,9 @@ What changed in each version of Kodama.
   out, in Settings, General, turns both off.
 - The forest follows the day: sun between the trees in the morning, fireflies at night, and
   snow all through December.
-- The spirits dance to the beat of what's playing. When there's no beat to find, they keep
-  their own slow rhythm.
+- The spirits dance to the beat of your music, once Kodama has played your Mac's sound itself,
+  as it does with two speakers. Until then, or with no beat to find, they keep a slow rhythm
+  of their own.
 - Play Instantly, in an app's right-click menu, is for games and keyboard sounds, which can't
   wait for a Bluetooth speaker. The app plays right away, on the Mac's own speakers.
 - Apple Music's AirPlay speakers, like a HomePod, can stand in the clearing too. Wake one and

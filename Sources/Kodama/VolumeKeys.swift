@@ -45,7 +45,10 @@ final class VolumeKeys {
         let (volume, muted) = devices.readLevel(of: output)
         // Another output's level says nothing about the keys.
         let isSameOutput = output.id == followedOutput
-        let wasTurned = isSameOutput && (abs((volume ?? 0) - (followedVolume ?? 0)) > 0.001 || muted != followedMute)
+        // Nor does the first reading of a level.
+        let hasMoved = if let volume, let followedVolume { abs(volume - followedVolume) > 0.001 } else { false }
+        let hasMuted = if let muted, let followedMute { muted != followedMute } else { false }
+        let wasTurned = isSameOutput && (hasMoved || hasMuted)
         defer {
             if wasTurned {
                 turned()
