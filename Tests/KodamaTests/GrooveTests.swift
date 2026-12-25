@@ -1,4 +1,5 @@
 import Foundation
+import KodamaCore
 import Testing
 
 struct GrooveTests {
@@ -54,6 +55,28 @@ struct GrooveTests {
         let far = sides.filter { abs($0) > 0.95 }
         #expect(far.count >= (period < 0.42 ? sides.count / 2 : sides.count))
         #expect(zip(far, far.dropFirst()).allSatisfy { $0 * $1 < 0 }, "One side, then the other")
+    }
+
+    @Test func aTempoOnTheEdgeDoesntKeepSwitchingHowOftenItRocks() {
+        var dance = Dance()
+        let periods = [0.4205, 0.4195, 0.4202, 0.4196, 0.4203]
+        for (second, period) in periods.enumerated() {
+            dance.turn(to: .following(period: period, beat: start + Double(second)), at: start + Double(second))
+            for step in 0..<5 {
+                let time = start + Double(second) + 0.7 + Double(step) * 0.08
+                #expect(abs(dance.pose(at: time, lag: 0).sway - dance.pose(at: time + 2 * period, lag: 0).sway) < 0.01, "There and back in two beats, as before")
+            }
+        }
+    }
+
+    @MainActor
+    @Test func whatIsHeardShowsThatMacOSAllowsIt() {
+        let model = PreviewData.model()
+        var tracker = BeatTracker(sampleRate: 48_000)
+        model.beats.hear((samples: [0, 0], time: 1), with: &tracker)
+        #expect(!model.store.settings.hearsApps, "Silence says nothing")
+        model.beats.hear((samples: [0, 0.2], time: 1), with: &tracker)
+        #expect(model.store.settings.hearsApps)
     }
 
     /// Listening beside what plays could bring up macOS's question, and keeps the speaker awake.

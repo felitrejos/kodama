@@ -13,7 +13,7 @@ final class Visits {
     private var waiting: [AudioDevice] = []
     private(set) var peek: Peek?
     private(set) var chorus: Chorus?
-    private var window: NSWindow?
+    private(set) var window: NSWindow?
     private var frames: FrameLoop?
     /// Whether something else has the stage.
     var isTaken: () -> Bool = { false }
@@ -83,14 +83,8 @@ final class Visits {
         let frame = NSRect(x: right - across, y: spot.screen.maxY - ChorusView.height, width: across, height: ChorusView.height)
             .insetBy(dx: -ChorusView.brim, dy: 0)
         let looks = Dictionary(uniqueKeysWithValues: levels.map { ($0.speaker.uid, store.settings.look(of: $0.speaker.uid)) })
-        show(ChorusView(chorus: chorus, looks: looks), in: frame) { [weak self] elapsed in
-            chorus.advance(by: elapsed)
-            if chorus.isOver {
-                self?.end()
-                self?.greetNext()
-            }
-        }
         self.chorus = chorus
+        show(ChorusView(chorus: chorus, looks: looks), in: frame)
     }
 
     /// Clears the desktop at once.
@@ -117,22 +111,26 @@ final class Visits {
         let frame = NSRect(x: left, y: 0, width: abs(icon.midX - x) + 2 * Self.room, height: peek.ceiling * peek.unit + 60)
             .offsetBy(dx: 0, dy: screen.maxY - peek.ceiling * peek.unit - 60)
         let target = CGRect(x: icon.midX - 9 - frame.minX, y: screen.maxY - icon.midY - 9, width: 18, height: 18)
-        show(PeekView(peek: peek, look: store.settings.look(of: output.uid), x: x - frame.minX, icon: target), in: frame) { [weak self] elapsed in
-            peek.advance(by: elapsed)
-            guard peek.step == .over else {
-                return
-            }
-            self?.end()
-            if peek.flight != nil {
-                self?.landed()
-            }
-            self?.greetNext()
-        }
         self.peek = peek
+        show(PeekView(peek: peek, look: store.settings.look(of: output.uid), x: x - frame.minX, icon: target), in: frame)
     }
 
-    private func show(_ content: some View, in frame: NSRect, advance: @escaping (Double) -> Void) {
-        let window = NSPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+    /// - Parameter elapsed: Seconds since the last frame.
+    func advance(by elapsed: Double) {
+        peek?.advance(by: elapsed)
+        chorus?.advance(by: elapsed)
+        guard peek?.step == .over || chorus?.isOver == true else {
+            return
+        }
+        if peek?.flight != nil {
+            landed()
+        }
+        end()
+        greetNext()
+    }
+
+    private func show(_ content: some View, in frame: NSRect) {
+        let window = VisitPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.isOpaque = false
         window.backgroundColor = .clear
@@ -147,7 +145,7 @@ final class Visits {
         window.contentView = host
         window.orderFrontRegardless()
         self.window = window
-        frames = FrameLoop(in: window, advance: advance)
+        frames = FrameLoop(in: window) { [weak self] in self?.advance(by: $0) }
     }
 
     private func end() {
@@ -158,5 +156,12 @@ final class Visits {
         window?.contentView = nil
         window?.close()
         window = nil
+    }
+
+    private final class VisitPanel: NSPanel {
+        /// Reaches up behind the menu bar, which AppKit would keep a window out of.
+        override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect {
+            frameRect
+        }
     }
 }

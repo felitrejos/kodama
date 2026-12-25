@@ -1,9 +1,10 @@
 import CoreAudio
 import Foundation
 
-/// A Core Audio process tap, muted unless it only overhears. Apps keep playing, but nothing they play reaches the
-/// speakers directly; Kodama replays the captured audio through every output with its own delay.
-/// Destroying the tap, or Kodama quitting, unmutes them again.
+/// A Core Audio process tap. Except while Kodama only overhears, it mutes what it captures: apps
+/// keep playing, but nothing they play reaches the speakers directly, and Kodama replays it
+/// through every output with its own delay. Destroying the tap, or Kodama quitting, unmutes
+/// them again.
 ///
 /// Kodama runs one global tap for everything at full volume, plus one tap per app whose volume
 /// you changed. The global tap excludes those apps, so each sound is captured exactly once.

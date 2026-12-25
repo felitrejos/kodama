@@ -93,34 +93,83 @@ struct VisitsTests {
         #expect(gone == nil)
     }
 
-    /// Visits on a made-up screen, with these speakers there from the start.
-    private func visits(_ outputs: [AudioDevice], here: Set<String> = [], settings: KodamaSettings = KodamaSettings()) -> (KodamaModel, Visits) {
+    /// Visits on the main screen, with these speakers there from the start.
+    private func visits(_ outputs: [AudioDevice], here: Set<String> = [], settings: KodamaSettings = KodamaSettings(), iconInset: CGFloat = 360, landed: @escaping () -> Void = {}) throws -> (KodamaModel, Visits) {
         var settings = settings
         settings.ticks = Set(outputs.map(\.uid))
         let model = KodamaModel(previewOutputs: outputs, apps: [], settings: settings, defaultOutputID: outputs.first?.id)
-        let screen = NSRect(x: 0, y: 0, width: 1512, height: 982)
+        let screen = try #require(NSScreen.main).frame
         let visits = Visits(store: model.store, devices: model.devices, rooms: model.rooms, here: here) {
-            Visits.Spot(screen: screen, menuBarHeight: 33, icon: NSRect(x: 1140, y: 949, width: 24, height: 33))
-        } landed: {}
+            Visits.Spot(screen: screen, menuBarHeight: 33, icon: NSRect(x: screen.maxX - iconInset, y: screen.maxY - 33, width: 24, height: 33))
+        } landed: {
+            landed()
+        }
         return (model, visits)
     }
 
-    @Test func aSpeakerThatConnectsIsGreetedUnlessItComesAndGoesWithYourPicks() {
-        let airPlay = AudioDevice(id: 31, uid: "airplay", name: "Bedroom", transport: .airPlay, outputChannels: 2, inputChannels: 0)
-        let (_, visits) = visits([airPlay, PreviewData.speakers, PreviewData.klipsch], here: ["speakers"])
-        visits.outputsChanged()
-        #expect(visits.peek?.spirit.id == "klipsch")
-        visits.leave()
-        #expect(visits.peek == nil)
-        visits.outputsChanged()
-        #expect(visits.peek == nil, "Greeted once")
+    private func play(_ visits: Visits, _ seconds: Double) {
+        for _ in 0..<Int(seconds * 60) {
+            visits.advance(by: 1 / 60)
+        }
     }
 
-    @Test func spiritsStayInWhenYouSaySoOrSomethingElseIsOn() {
+    @Test func aSpeakerThatConnectsIsGreetedUnlessItComesAndGoesWithYourPicks() throws {
+        let airPlay = AudioDevice(id: 31, uid: "airplay", name: "Bedroom", transport: .airPlay, outputChannels: 2, inputChannels: 0)
+        var landings = 0
+        let (_, visits) = try visits([airPlay, PreviewData.speakers, PreviewData.klipsch, PreviewData.airPods], here: ["speakers"]) { landings += 1 }
+        visits.outputsChanged()
+        #expect(visits.peek?.spirit.id == "klipsch")
+        let window = try #require(visits.window)
+        #expect(window.frame.maxY == NSScreen.main?.frame.maxY, "It hangs from the very top, behind the menu bar")
+        #expect(window.ignoresMouseEvents)
+        play(visits, 5.5)
+        #expect(landings == 1 && visits.peek?.spirit.id == "airpods", "One after the other")
+        visits.leave()
+        visits.outputsChanged()
+        #expect(visits.peek == nil && visits.window == nil, "Greeted once")
+    }
+
+    @Test func openingTheMenuForgetsWhoWasStillToCome() throws {
+        let (_, visits) = try visits([PreviewData.klipsch, PreviewData.airPods])
+        visits.outputsChanged()
+        visits.leave()
+        visits.outputsChanged()
+        #expect(visits.peek == nil)
+    }
+
+    @Test(arguments: [NSWorkspace.didWakeNotification, NSWorkspace.screensDidWakeNotification])
+    func nobodyIsGreetedAsTheMacWakes(notification: Notification.Name) throws {
+        let (_, visits) = try visits([PreviewData.klipsch])
+        NSWorkspace.shared.notificationCenter.post(name: notification, object: nil)
+        visits.outputsChanged()
+        #expect(visits.peek == nil)
+    }
+
+    @Test func aSpeakerThatConnectsMeanwhileWaitsForTheLevelsToLeave() throws {
+        let (_, visits) = try visits([PreviewData.speakers, PreviewData.klipsch], here: ["speakers"], iconInset: 60)
+        visits.volumeTurned()
+        let window = try #require(visits.window), screen = try #require(NSScreen.main)
+        #expect(window.frame.maxY == screen.frame.maxY && window.ignoresMouseEvents)
+        #expect(window.frame.maxX - ChorusView.brim <= screen.frame.maxX - 320, "Clear of what macOS shows of the volume")
+        visits.outputsChanged()
+        #expect(visits.chorus != nil && visits.peek == nil)
+        play(visits, 2.5)
+        #expect(visits.chorus == nil && visits.peek?.spirit.id == "klipsch")
+        visits.leave()
+    }
+
+    @Test func onlySpeakersThatPlayShowTheirLevel() {
+        let model = PreviewData.model(ticks: ["speakers", "klipsch"], kodamaOutputStatus: .installed)
+        #expect(model.rooms.levels.count == 2)
+        model.rooms.holdToLead(because: "These speakers couldn't start together.")
+        #expect(model.rooms.levels.map(\.speaker) == [model.rooms.leadSpeaker])
+    }
+
+    @Test func spiritsStayInWhenYouSaySoOrSomethingElseIsOn() throws {
         var kept = KodamaSettings()
         kept.letsSpiritsOut = false
         for (settings, isTaken) in [(kept, false), (KodamaSettings(), true)] {
-            let (_, visits) = visits([PreviewData.speakers], settings: settings)
+            let (_, visits) = try visits([PreviewData.speakers], settings: settings)
             visits.isTaken = { isTaken }
             visits.outputsChanged()
             visits.volumeTurned()
@@ -128,9 +177,9 @@ struct VisitsTests {
         }
     }
 
-    @Test(arguments: [1, 4, 12]) func turningTheVolumeAgainKeepsTheSpiritsOut(count: Int) {
+    @Test(arguments: [1, 4, 12]) func turningTheVolumeAgainKeepsTheSpiritsOut(count: Int) throws {
         let outputs = (1...count).map { AudioDevice(id: AudioObjectID(40 + $0), uid: "\($0)", name: "Speaker \($0)", transport: .bluetooth, outputChannels: 2, inputChannels: 0) }
-        let (_, visits) = visits(outputs, here: Set(outputs.map(\.uid)))
+        let (_, visits) = try visits(outputs, here: Set(outputs.map(\.uid)))
         visits.volumeTurned()
         let chorus = visits.chorus
         #expect(chorus?.singers.isEmpty == false)

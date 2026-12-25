@@ -16,11 +16,26 @@ struct BeatTrackerTests {
         #expect(abs(off) < 0.03, "\(off) s off")
     }
 
-    @Test func itFollowsASongThatChanges() throws {
+    @Test(arguments: [(120.0, 100.0), (120, 160), (120, 170), (92, 128), (92, 138), (128, 84)])
+    func itFollowsASongThatChanges(from first: Double, to second: Double) throws {
         var tracker = BeatTracker(sampleRate: Self.sampleRate)
-        play(drums(period: 0.5, seconds: 8), to: &tracker, from: 0)
-        play(drums(period: 0.6, seconds: 9), to: &tracker, from: 8)
-        #expect(abs(try #require(tracker.beat).period - 0.6) < 0.01)
+        play(drums(period: 60 / first, seconds: 8), to: &tracker, from: 0)
+        play(drums(period: 60 / second, seconds: 10), to: &tracker, from: 8)
+        let period = try #require(tracker.beat).period
+        // Half as fast is on the beat too.
+        #expect(abs(remainder(log2(period * second / 60), 1)) < 0.02, "\(60 / period) a minute")
+    }
+
+    @Test func itKeepsCountingASongTheSameWay() throws {
+        var tracker = BeatTracker(sampleRate: Self.sampleRate)
+        let song = drums(period: 60 / 174, seconds: 24)
+        let pieces = stride(from: 0, to: 24.0, by: 1).map { Array(song[Int($0 * Self.sampleRate)..<Int(($0 + 1) * Self.sampleRate)]) }
+        var counts: [Double] = []
+        for (second, piece) in pieces.enumerated() {
+            tracker.hear(piece, at: Double(second))
+            counts += tracker.beat.map { [$0.period] } ?? []
+        }
+        #expect(counts.count > 15 && counts.max()! - counts.min()! < 0.01)
     }
 
     @Test func noiseSilenceAndAHeldNoteHaveNoBeat() {

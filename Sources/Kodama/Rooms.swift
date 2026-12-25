@@ -697,7 +697,7 @@ final class Rooms {
 
     /// How loud each speaker that's playing is.
     var levels: [Chorus.Level] {
-        activeOutputs.compactMap { output in
+        activeOutputs.filter { !isWaiting($0) }.compactMap { output in
             devices.volume(of: output).map { Chorus.Level(speaker: output, volume: Double($0), isMuted: isMuted(output)) }
         }
     }

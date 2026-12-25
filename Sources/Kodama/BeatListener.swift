@@ -46,7 +46,7 @@ final class BeatListener {
                 ear = nil
             }
             if let heard = ear?.listen() {
-                hear(heard, through: &ear!)
+                hear(heard, with: &ear!.tracker)
             } else if ear == nil {
                 dance.turn(to: .idle, at: .now)
             }
@@ -61,13 +61,13 @@ final class BeatListener {
         store.settings.hearsApps && mixer.apps.contains(where: \.isPlaying) ? devices.defaultOutput : nil
     }
 
-    private func hear(_ heard: (samples: [Float], time: Double), through ear: inout Ear) {
+    func hear(_ heard: (samples: [Float], time: Double), with tracker: inout BeatTracker) {
         // macOS lets nothing but silence through until you allow it.
         if !store.settings.hearsApps, heard.samples.contains(where: { $0 != 0 }) {
             store.settings.hearsApps = true
         }
-        ear.tracker.hear(heard.samples, at: heard.time)
-        guard let beat = ear.tracker.beat else {
+        tracker.hear(heard.samples, at: heard.time)
+        guard let beat = tracker.beat else {
             return dance.turn(to: .idle, at: .now)
         }
         let ago = Double(AudioConvertHostTimeToNanos(AudioGetCurrentHostTime())) / 1e9 - beat.time

@@ -72,7 +72,7 @@ struct AppRow: View {
     /// Where the app plays, if not wherever the Mac does.
     private var place: String? {
         model.mixer.route(for: app).map { route in
-            model.mixer.isInstant(app) ? "Instantly on your Mac" : "On \(model.store.settings.name(of: route))"
+            model.mixer.isInstant(app) && route == model.rooms.ownSpeakers ? "Instantly on your Mac" : "On \(model.store.settings.name(of: route))"
         }
     }
 

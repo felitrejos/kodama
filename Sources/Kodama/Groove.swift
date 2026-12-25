@@ -3,30 +3,30 @@ import Foundation
 /// How spirits rock while music plays: from side to side, reaching each side on a beat.
 struct Groove: Equatable {
     /// With no beat to be found, an easy rhythm of its own.
-    static let idle = Groove(period: 1.2, beat: .distantPast, landing: 0)
+    static let idle = Groove(period: 1.2, sides: 1, beat: .distantPast, landing: 0)
 
     /// Seconds from one beat to the next.
     let period: Double
+    /// How many beats it takes from one side to the other.
+    private let sides: Double
     /// When one of them is heard.
     let beat: Date
     /// How much a spirit gives on each beat, 0 to 1.
     let landing: Double
 
-    /// How many beats it takes from one side to the other. Every beat would be a jitter in
-    /// fast music.
-    private var sides: Double {
-        period < 0.42 ? 2 : 1
-    }
-
     static func following(period: Double, beat: Date) -> Groove {
-        Groove(period: period, beat: beat, landing: 1)
+        // Every beat would be a jitter in fast music.
+        Groove(period: period, sides: period < 0.42 ? 2 : 1, beat: beat, landing: 1)
     }
 
     /// The same groove counted from another of its beats, so that at `time` a spirit is as near
-    /// as it can be to where `other` has it. Which beat was heard last says nothing about sides.
+    /// as it can be to where `other` has it. Which beat was heard last says nothing about sides,
+    /// and a tempo that's hardly different is no reason to rock twice as often.
     func keepingSides(of other: Groove, at time: Date) -> Groove {
-        let ahead = (rocks(at: time) - other.rocks(at: time)).remainder(dividingBy: 1)
-        return Groove(period: period, beat: beat + (ahead * 2 * sides).rounded() * period, landing: landing)
+        let sides = abs(period / other.period - 1) < 0.05 ? other.sides : sides
+        let groove = Groove(period: period, sides: sides, beat: beat, landing: landing)
+        let ahead = (groove.rocks(at: time) - other.rocks(at: time)).remainder(dividingBy: 1)
+        return Groove(period: period, sides: sides, beat: beat + (ahead * 2 * sides).rounded() * period, landing: landing)
     }
 
     /// How often it has gone there and back.

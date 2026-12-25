@@ -24,8 +24,9 @@ public struct BeatTracker {
     private static let periods = 0.33...1.0
     private static let favourite = 0.5
     /// How alike the music has to be from one beat to the next, and less once it has a beat,
-    /// which a quiet bar doesn't take away.
-    private static let confidence: (finding: Float, keeping: Float) = (0.24, 0.07)
+    /// which a quiet bar doesn't take away. It changes to another only for one this many times
+    /// as good, as when the next song starts.
+    private static let confidence: (finding: Float, keeping: Float, changing: Float) = (0.24, 0.07, 1.25)
 
     private let stepFrames: Int
     /// How much of what came before is left after each frame, for the bass and all of it.
@@ -113,17 +114,38 @@ public struct BeatTracker {
             return sum / Float(count) / power
         }
         // A beat repeats after two and four of them too, which also tells its length closer.
-        func strength(of period: Double) -> Float {
+        func likeness(of period: Double) -> Float {
             let lag = period / Self.step
-            let liking = Float(exp(-0.5 * pow(log2(period / (beat?.period ?? Self.favourite)) / (beat == nil ? 0.9 : 0.3), 2)))
-            return (likeness(after: lag) + likeness(after: 2 * lag) + likeness(after: 4 * lag)) / 3 * liking
+            return (likeness(after: lag) + likeness(after: 2 * lag) + likeness(after: 4 * lag)) / 3
         }
-        let coarse = stride(from: Self.periods.lowerBound, through: Self.periods.upperBound, by: 0.004).map { ($0, strength(of: $0)) }.max { $0.1 < $1.1 }!
-        let period = stride(from: coarse.0 - 0.005, through: coarse.0 + 0.005, by: 0.0005).map { ($0, strength(of: $0)) }.max { $0.1 < $1.1 }!
-        guard period.1 > (beat == nil ? Self.confidence.finding : Self.confidence.keeping) else {
+        /// The beat most like the music, leaning towards one `width` octaves around `expected`.
+        func best(around expected: Double, width: Double) -> (period: Double, likeness: Float) {
+            func strength(of period: Double) -> Float {
+                likeness(of: period) * Float(exp(-0.5 * pow(log2(period / expected) / width, 2)))
+            }
+            func strongest(_ periods: StrideThrough<Double>) -> Double {
+                periods.map { ($0, strength(of: $0)) }.max { $0.1 < $1.1 }!.0
+            }
+            let coarse = strongest(stride(from: Self.periods.lowerBound, through: Self.periods.upperBound, by: 0.004))
+            let period = strongest(stride(from: coarse - 0.005, through: coarse + 0.005, by: 0.0005))
+            return (period, likeness(of: period))
+        }
+        let fresh = best(around: Self.favourite, width: 0.9)
+        var kept = beat.map { best(around: $0.period, width: 0.3) }
+        if let still = kept, still.likeness < Self.confidence.keeping {
+            kept = nil
+        }
+        let isNew = kept.map { !isSameBeat(fresh.period, $0.period) && fresh.likeness > $0.likeness * Self.confidence.changing } ?? true
+        guard let period = isNew && fresh.likeness > Self.confidence.finding ? fresh.period : kept?.period else {
             return nil
         }
-        return Beat(period: period.0, time: end - age(ofLastBeat: period.0, in: smooth) * Self.step)
+        return Beat(period: period, time: end - age(ofLastBeat: period, in: smooth) * Self.step)
+    }
+
+    /// Whether one is as long as the other, or twice or half as long, which is the same music
+    /// counted another way.
+    private func isSameBeat(_ one: Double, _ other: Double) -> Bool {
+        abs(remainder(log2(one / other), 1)) < 0.06
     }
 
     /// How many steps ago the last beat fell. Newer music says more.

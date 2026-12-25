@@ -216,8 +216,8 @@ final class Mixer {
 
     /// The speaker an app was sent to, if it's connected.
     func route(for app: AudioApp) -> AudioDevice? {
-        if isInstant(app) {
-            return rooms.ownSpeakers
+        if isInstant(app), let ownSpeakers = rooms.ownSpeakers {
+            return ownSpeakers
         }
         guard let uid = store.settings.appRoutes[app.id] else {
             return nil

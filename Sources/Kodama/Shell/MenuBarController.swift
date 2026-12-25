@@ -110,7 +110,6 @@ final class MenuBarController: NSObject {
             return
         }
         opens()
-        model.setMenuOpen(true)
         let height = min(Design.maxPanelHeight, screen.visibleFrame.height * Design.maxPanelScreenShare)
         let host = NSHostingView(rootView: PanelView(height: height) { MenuContent(model: model) })
         host.sizingOptions = []
@@ -118,6 +117,7 @@ final class MenuBarController: NSObject {
         panel.alphaValue = 0
         panel.contentView = host
         self.host = host
+        model.setMenuOpen(true)
         panel.layoutIfNeeded()
         panel.makeKeyAndOrderFront(nil)
         NSAnimationContext.animate(.easeOut(duration: 0.18)) {

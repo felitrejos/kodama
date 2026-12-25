@@ -136,6 +136,16 @@ struct MixerTests {
         }
     }
 
+    @Test func withoutSpeakersOfItsOwnAnInstantAppPlaysWhereYouSentIt() throws {
+        var settings = KodamaSettings()
+        settings.ticks = ["airpods"]
+        settings.appRoutes = ["Dia": "klipsch"]
+        settings.instantApps = ["Dia"]
+        let model = KodamaModel(previewOutputs: [PreviewData.klipsch, PreviewData.airPods], apps: PreviewData.apps, settings: settings, defaultOutputID: PreviewData.airPods.id)
+        let dia = try app("Dia", in: model)
+        #expect(model.mixer.route(for: dia) == PreviewData.klipsch && model.mixer.unlistedRoute(for: dia) == nil)
+    }
+
     @Test func choosingASpeakerEndsInstant() throws {
         let model = PreviewData.model()
         let zoom = try app("Zoom", in: model)
