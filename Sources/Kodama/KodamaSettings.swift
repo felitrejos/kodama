@@ -22,8 +22,6 @@ struct KodamaSettings: Codable, Equatable {
     var showsMusicSpeakers = false
     /// Whether the rope on the menu bar icon is red.
     var showsRope = false
-    /// Whether macOS has let Kodama hear what apps play.
-    var hearsApps = false
     /// Whether the opening has played.
     var hasSeenOpening = false
     /// Alignment results, one for each set of speakers you aligned.
@@ -55,7 +53,7 @@ struct KodamaSettings: Codable, Equatable {
 
     private enum CodingKeys: String, CodingKey {
         case ticks, lastTogether, speakerNames, alignments, hiddenOutputs
-        case setups, lastConnected, listensForSync, showsMusicSpeakers, showsRope, hearsApps, hasSeenOpening, looks
+        case setups, lastConnected, listensForSync, showsMusicSpeakers, showsRope, hasSeenOpening, looks
         case appVolumes, mutedApps, appRoutes, hiddenApps, skippedDriverVersion
         /// Named when Kodama was Kodo.
         case kodamaVolumes = "kodoVolumes", kodamaMutes = "kodoMutes"
@@ -101,7 +99,6 @@ struct KodamaSettings: Codable, Equatable {
         listensForSync = try container.decodeIfPresent(Bool.self, forKey: .listensForSync) ?? true
         showsMusicSpeakers = try container.decodeIfPresent(Bool.self, forKey: .showsMusicSpeakers) ?? false
         showsRope = try container.decodeIfPresent(Bool.self, forKey: .showsRope) ?? false
-        hearsApps = try container.decodeIfPresent(Bool.self, forKey: .hearsApps) ?? false
         hasSeenOpening = try container.decodeIfPresent(Bool.self, forKey: .hasSeenOpening) ?? false
         hiddenOutputs = try container.decodeIfPresent(Set<String>.self, forKey: .hiddenOutputs) ?? []
         looks = try container.decodeIfPresent([String: Look].self, forKey: .looks) ?? [:]
@@ -148,7 +145,6 @@ struct KodamaSettings: Codable, Equatable {
         try container.encode(listensForSync, forKey: .listensForSync)
         try container.encode(showsMusicSpeakers, forKey: .showsMusicSpeakers)
         try container.encode(showsRope, forKey: .showsRope)
-        try container.encode(hearsApps, forKey: .hearsApps)
         try container.encode(hasSeenOpening, forKey: .hasSeenOpening)
         try container.encode(hiddenOutputs, forKey: .hiddenOutputs)
         try container.encode(looks, forKey: .looks)

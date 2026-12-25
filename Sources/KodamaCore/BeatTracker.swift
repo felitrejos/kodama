@@ -6,10 +6,13 @@ public struct Beat: Equatable, Sendable {
     public let period: Double
     /// When one of them falls, on the clock the music was timed with.
     public let time: Double
+    /// How energetic the music is, 0 to 1: faster, and louder all of a sudden more often.
+    public let energy: Double
 
-    public init(period: Double, time: Double) {
+    public init(period: Double, time: Double, energy: Double) {
         self.period = period
         self.time = time
+        self.energy = energy
     }
 }
 
@@ -139,7 +142,10 @@ public struct BeatTracker {
         guard let period = isNew && fresh.strength > Self.confidence.finding ? fresh.period : kept?.period else {
             return nil
         }
-        return Beat(period: period, time: end - age(ofLastBeat: period, in: smooth) * Self.step)
+        let liveliness = (Double(mean) - 0.3) / 0.45, speed = (60 / period - 70) / 80
+        return Beat(
+            period: period, time: end - age(ofLastBeat: period, in: smooth) * Self.step,
+            energy: 0.6 * min(max(liveliness, 0), 1) + 0.4 * min(max(speed, 0), 1))
     }
 
     /// Whether one is as long as the other, or twice or half as long, which is the same music

@@ -39,6 +39,17 @@ struct BeatTrackerTests {
         #expect(zip(counts, counts.dropFirst()).allSatisfy { abs($0 / $1 - 1) < 0.05 }, "\(counts.map { Int(60 / $0) })")
     }
 
+    @Test func aFastHardSongHasMoreEnergyThanASlowSoftOne() throws {
+        func energy(period: Double, chord: Float) throws -> Double {
+            var tracker = BeatTracker(sampleRate: Self.sampleRate)
+            let held = (0..<Int(8 * Self.sampleRate)).map { chord * sinf(Float($0) * 2 * .pi * 220 / Float(Self.sampleRate)) }
+            play(zip(drums(period: period, seconds: 8), held).map(+), to: &tracker, from: 0)
+            return try #require(tracker.beat).energy
+        }
+        let (fast, slow) = try (energy(period: 0.43, chord: 0), energy(period: 0.8, chord: 0.3))
+        #expect(fast > slow + 0.3, "\(fast) and \(slow)")
+    }
+
     @Test func noiseSilenceAndAHeldNoteHaveNoBeat() {
         var dice = Dice()
         let noise = (0..<Int(8 * Self.sampleRate)).map { _ in Float(0.3 * dice.roll()) }

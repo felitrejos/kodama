@@ -2,26 +2,30 @@ import CoreAudio
 import KodamaCore
 import Observation
 
-/// Finds the beat of what's playing while the menu is open, for the spirits to dance to.
+/// Finds the beat of the song that's playing while the menu is open, and has the spirits dance.
 @MainActor
 @Observable
 final class BeatListener {
-    private(set) var dance = Dance()
+    /// How the spirits of the Mac's speakers dance, and those of Music's AirPlay speakers.
+    private(set) var onMac = Dance()
+    private(set) var onAirPlay = Dance()
 
-    @ObservationIgnored private let store: SettingsStore
     @ObservationIgnored private let devices: Devices
     @ObservationIgnored private let rooms: Rooms
     @ObservationIgnored private let mixer: Mixer
+    @ObservationIgnored private let music: MusicSpeakers
+    @ObservationIgnored private let nowPlaying: NowPlaying
     @ObservationIgnored private let engines: Engines
     @ObservationIgnored private let overhear: @MainActor (AudioDevice) throws -> Ear
     @ObservationIgnored private var listening: Task<Void, Never>?
     private static let interval: Duration = .seconds(1)
 
-    init(store: SettingsStore, devices: Devices, rooms: Rooms, mixer: Mixer, engines: Engines, overhear: @escaping @MainActor (AudioDevice) throws -> Ear = Ear.overhearing) {
-        self.store = store
+    init(devices: Devices, rooms: Rooms, mixer: Mixer, music: MusicSpeakers, nowPlaying: NowPlaying, engines: Engines, overhear: @escaping @MainActor (AudioDevice) throws -> Ear = Ear.overhearing) {
         self.devices = devices
         self.rooms = rooms
         self.mixer = mixer
+        self.music = music
+        self.nowPlaying = nowPlaying
         self.engines = engines
         self.overhear = overhear
     }
@@ -34,44 +38,38 @@ final class BeatListener {
     private func listen() async {
         var ear: Ear?
         while !Task.isCancelled {
-            if let engine = engines.programEngine {
+            if !nowPlaying.isOnMac {
+                ear = nil
+            } else if let engine = engines.programEngine {
                 if ear?.engine !== engine {
                     ear = Ear(engine: engine, isOwn: false)
                 }
-            } else if let output = outputToOverhear {
-                if ear?.isOwn != true || ear?.engine.outputs.first != output {
-                    ear = try? overhear(output)
-                }
-            } else {
-                ear = nil
+            } else if let output = devices.defaultOutput, ear?.isOwn != true || ear?.engine.outputs.first != output {
+                // The first time, macOS asks whether Kodama may.
+                ear = try? overhear(output)
             }
             if let heard = ear?.listen() {
-                hear(heard, with: &ear!.tracker)
-            } else if ear == nil {
-                dance.turn(to: .idle, at: .now)
+                ear?.tracker.hear(heard.samples, at: heard.time)
             }
+            dance(to: ear?.tracker.beat, at: .now)
             try? await Task.sleep(for: Self.interval)
         }
-        dance.turn(to: .idle, at: .now)
+        dance(to: nil, at: .now)
     }
 
-    /// Where the Mac plays by itself, while there's something to hear. Only once macOS is known
-    /// to allow it, so opening the menu never brings up its question.
-    private var outputToOverhear: AudioDevice? {
-        store.settings.hearsApps && mixer.apps.contains(where: \.isPlaying) ? devices.defaultOutput : nil
+    /// - Parameter beat: The song's, if it can be heard.
+    func dance(to beat: Beat?, at time: Date) {
+        let groove = beat.map { beat in
+            let ago = Double(AudioConvertHostTimeToNanos(AudioGetCurrentHostTime())) / 1e9 - beat.time
+            return Groove.following(period: beat.period, beat: time - ago + rooms.slowestLatency, energy: beat.energy)
+        } ?? .free
+        onMac.turn(to: nowPlaying.isOnMac ? groove : .resting, at: time)
+        onAirPlay.turn(to: nowPlaying.isOnAirPlay ? groove : .resting, at: time)
     }
 
-    func hear(_ heard: (samples: [Float], time: Double), with tracker: inout BeatTracker) {
-        // macOS lets nothing but silence through until you allow it.
-        if !store.settings.hearsApps, heard.samples.contains(where: { $0 != 0 }) {
-            store.settings.hearsApps = true
-        }
-        tracker.hear(heard.samples, at: heard.time)
-        guard let beat = tracker.beat else {
-            return dance.turn(to: .idle, at: .now)
-        }
-        let ago = Double(AudioConvertHostTimeToNanos(AudioGetCurrentHostTime())) / 1e9 - beat.time
-        dance.turn(to: .following(period: beat.period, beat: .now - ago + rooms.slowestLatency), at: .now)
+    /// Whether you hear anything from the Mac, a song or not.
+    var isMacPlaying: Bool {
+        mixer.apps.contains(where: \.isPlaying) || music.playsOnMac
     }
 
     /// An engine to listen through, and how far that got.

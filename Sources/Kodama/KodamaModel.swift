@@ -36,7 +36,7 @@ final class KodamaModel {
         soundMenu = SoundMenuDriver(store: store, rooms: rooms, problems: problems, status: kodamaOutputStatus)
         self.music = MusicSpeakers(store: store, remote: music)
         nowPlaying = NowPlaying(mixer: mixer, music: self.music, remote: songs)
-        beats = BeatListener(store: store, devices: devices, rooms: rooms, mixer: mixer, engines: engines)
+        beats = BeatListener(devices: devices, rooms: rooms, mixer: mixer, music: self.music, nowPlaying: nowPlaying, engines: engines)
         seen = Set(devices.listedOutputs.map(\.uid))
     }
 

@@ -136,7 +136,6 @@ struct SettingsTests {
         settings.listensForSync = false
         settings.showsMusicSpeakers = true
         settings.showsRope = true
-        settings.hearsApps = true
         settings.hasSeenOpening = true
         settings.alignments = [SpeakerSet(speakers: ["a", "b"])]
         settings.hiddenOutputs = ["c"]

@@ -33,9 +33,9 @@ struct SpeakerClearing: View {
                     let shape = output.spirit
                     let foot = CGPoint(x: Self.inset + row.centers[index], y: geometry.size.height - Self.floor)
                     SpeakerSpirit(
-                        model: model, output: output, unit: row.unit, ceiling: geometry.size.height - Self.floor,
+                        model: model, output: output, place: index, unit: row.unit, ceiling: geometry.size.height - Self.floor,
                         target: target(for: shape, foot: foot, unit: row.unit, others: outputs, row: row),
-                        isAloft: model.isNew(output) && !reduceMotion, knocks: knocks[output.uid, default: 0], lag: Double(index) * 0.23, knock: { knock(output) }, highlight: $highlight)
+                        isAloft: model.isNew(output) && !reduceMotion, knocks: knocks[output.uid, default: 0], knock: { knock(output) }, highlight: $highlight)
                         .position(x: foot.x, y: foot.y - shape.ground * shape.side * row.unit / 2)
                         .transition(.asymmetric(insertion: .opacity, removal: .move(edge: .bottom).combined(with: .opacity)))
                 }
@@ -43,7 +43,7 @@ struct SpeakerClearing: View {
                     let shape = speaker.spirit
                     let foot = CGPoint(x: Self.inset + row.centers[outputs.count + index], y: geometry.size.height - Self.floor)
                     MusicSpirit(
-                        model: model, speaker: speaker, unit: row.unit,
+                        model: model, speaker: speaker, place: outputs.count + index, unit: row.unit, ceiling: geometry.size.height - Self.floor,
                         target: target(for: shape, foot: foot, unit: row.unit, others: outputs, row: row), highlight: $highlight)
                         .position(x: foot.x, y: foot.y - shape.ground * shape.side * row.unit / 2)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -108,6 +108,8 @@ struct SpeakerClearing: View {
 private struct SpeakerSpirit: View {
     let model: KodamaModel
     let output: AudioDevice
+    /// Which one in the row it is.
+    let place: Int
     let unit: CGFloat
     /// How far the top of the clearing is above its foot.
     let ceiling: CGFloat
@@ -115,18 +117,20 @@ private struct SpeakerSpirit: View {
     /// Whether it still has to drop onto its place.
     @State var isAloft: Bool
     let knocks: Int
-    /// How far behind the first spirit it dances until the speakers are aligned, in turns.
-    let lag: Double
     let knock: () -> Void
     @Binding var highlight: String?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        Sway(dance: model.beats.dance, isMoving: isActive && !isWaiting && !isAloft && isMusicPlaying && !reduceMotion, lag: [.aligned, .inStep].contains(model.alignment.status) ? 0 : lag) {
+        Dancer(
+            dance: model.beats.onMac, shape: output.spirit, place: place, unit: unit, ceiling: ceiling,
+            isMoving: isActive && !isWaiting && !isAloft && model.beats.isMacPlaying && !reduceMotion,
+            lag: [.aligned, .inStep].contains(model.alignment.status) ? 0 : (0.46 * Double(place)).truncatingRemainder(dividingBy: 1), colors: model.nowPlaying.song?.colors ?? []
+        ) { pose in
             LivingSpirit(
                 shape: output.spirit, unit: unit, look: model.store.settings.look(of: output.uid), isAwake: isAloft || isActive && !isWaiting,
-                target: isAloft ? nil : target, knocks: knocks, height: isAloft ? 100 : 0)
+                target: isAloft ? nil : target, knocks: knocks, spin: pose.turn, height: isAloft ? 100 : pose.hop)
         }
         .modifier(Arrival(shape: output.spirit, unit: unit, ceiling: ceiling, isAloft: $isAloft))
         .onChange(of: isAloft, initial: true) {
@@ -159,10 +163,6 @@ private struct SpeakerSpirit: View {
         .accessibilityAdjustableAction { direction in
             model.rooms.changeVolume(of: output, by: Float(direction == .increment ? Design.volumeStep : -Design.volumeStep))
         }
-    }
-
-    private var isMusicPlaying: Bool {
-        model.mixer.apps.contains(where: \.isPlaying) || model.music.playsOnMac
     }
 
     private var isActive: Bool {
@@ -205,25 +205,6 @@ private struct SpeakerSpirit: View {
             } else {
                 model.rooms.toggle(output)
             }
-        }
-    }
-}
-
-/// Rocks its content on its foot while music plays. The angle comes from the clock, so every
-/// spirit playing rocks in step with the others, or `lag` turns behind.
-struct Sway<Content: View>: View {
-    let dance: Dance
-    let isMoving: Bool
-    let lag: Double
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 60, paused: !isMoving)) { context in
-            let pose = isMoving ? dance.pose(at: context.date, lag: lag) : (sway: 0, dip: 0)
-            content
-                .scaleEffect(x: 1 + 0.05 * pose.dip, y: 1 - 0.07 * pose.dip, anchor: .bottom)
-                .rotationEffect(.degrees(2.8 * pose.sway), anchor: .bottom)
-                .animation(isMoving ? nil : .spring(duration: 0.6), value: isMoving)
         }
     }
 }

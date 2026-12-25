@@ -39,10 +39,10 @@ spirit in a clearing: awake if it's playing, asleep if it isn't.
   desk speakers are playing.
 - **Make each one yours.** Name a speaker and dress its spirit in Settings: five
   woods, five ropes, and an acorn cap or a little snow to wear.
-- **They're alive.** Spirits dance while music plays, right on the beat when
-  speakers play together, and drop in from the top of the forest when their
-  speaker connects. The forest has morning light, fireflies at night, and snow in
-  December.
+- **They're alive.** Spirits dance to what Apple Music or Spotify plays, with
+  notes in the colors of the album, and drop in from the top of the forest when
+  their speaker connects. The forest has morning light, fireflies at night, and
+  snow in December.
 - **They line up on their own.** Kodama listens to your music with your Mac's
   microphone and lines the speakers up. Click Align to do it right away, with a
   short chirp from each one. The button says In sync once they are.
@@ -83,7 +83,8 @@ Kodama needs macOS 26 or later.
 speakers up while your music plays. Aligning is quicker.
 
 **Why does Kodama record system audio?** To play what your apps play on each
-speaker at the right volume and moment. Nothing is saved or sent anywhere.
+speaker at the right volume and moment, and to find the beat for the spirits to dance
+to. Nothing is saved or sent anywhere.
 
 **Why the microphone?** To hear your speakers when you align them, soon after they
 start playing together or one cuts out, and now and then after that. While

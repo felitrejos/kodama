@@ -8,9 +8,9 @@ What changed in each version of Kodama.
   down from the top of the forest, then drops into its place.
 - The forest follows the day: sun between the trees in the morning, fireflies at night, and
   snow all through December.
-- The spirits dance to the beat of your music, once Kodama has played your Mac's sound itself,
-  as it does with two speakers. Until then, or with no beat to find, they keep a slow rhythm
-  of their own.
+- The spirits dance to the song Apple Music or Spotify plays, in steps that suit how lively it
+  is, while notes in the colors of its album rise to the sky. They dance along on AirPlay
+  speakers too, to a rhythm of their own. To anything else, they only sway.
 - Apple Music's AirPlay speakers, like a HomePod, can stand in the clearing too. Wake one and
   Music plays there along with your Mac, kept in step by macOS. Turn it on in Settings, under
   Speakers.

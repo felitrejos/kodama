@@ -49,7 +49,11 @@ struct MusicSpeakerRow: View {
 struct MusicSpirit: View {
     let model: KodamaModel
     let speaker: MusicSpeaker
+    /// Which one in the row it is.
+    let place: Int
     let unit: CGFloat
+    /// How far the top of the clearing is above its foot.
+    let ceiling: CGFloat
     let target: CGPoint?
     @Binding var highlight: String?
 
@@ -58,8 +62,13 @@ struct MusicSpirit: View {
 
     var body: some View {
         let music = model.music
-        Sway(dance: model.beats.dance, isMoving: speaker.isSelected && music.isPlaying && !reduceMotion, lag: 0) {
-            LivingSpirit(shape: speaker.spirit, unit: unit, look: model.store.settings.look(of: speaker.id), isAwake: speaker.isSelected, target: target, knocks: knocks)
+        Dancer(
+            dance: model.beats.onAirPlay, shape: speaker.spirit, place: place, unit: unit, ceiling: ceiling,
+            isMoving: speaker.isSelected && music.isPlaying && !reduceMotion, lag: 0, colors: model.nowPlaying.song?.colors ?? []
+        ) { pose in
+            LivingSpirit(
+                shape: speaker.spirit, unit: unit, look: model.store.settings.look(of: speaker.id), isAwake: speaker.isSelected, target: target,
+                knocks: knocks, spin: pose.turn, height: pose.hop)
         }
         .contentShape(.rect)
         .onHover { inside in

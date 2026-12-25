@@ -23,7 +23,7 @@
 	<key>NSAppleEventsUsageDescription</key>
 	<string>Kodama sees which song Music or Spotify plays, for its spirits to dance to, and tells Music which AirPlay speakers to play on.</string>
 	<key>NSAudioCaptureUsageDescription</key>
-	<string>Kodama captures what your Mac plays so it can replay it through all your speakers in sync.</string>
+	<string>Kodama captures what your Mac plays to replay it through all your speakers in sync, and to find the beat its spirits dance to.</string>
 	<key>SUAllowsAutomaticUpdates</key>
 	<false/>
 	<key>SUEnableAutomaticChecks</key>

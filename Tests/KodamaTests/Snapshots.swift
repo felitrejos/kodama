@@ -1,4 +1,5 @@
 import AppKit
+import KodamaCore
 import SwiftUI
 import Testing
 
@@ -238,6 +239,31 @@ struct Snapshots {
         try await play(1.35, then: "9-leaving")
         try await play(0.5, then: "10-flying")
         window.close()
+    }
+
+    @Test func dancing() async throws {
+        var settings = KodamaSettings()
+        settings.showsMusicSpeakers = true
+        settings.ticks = [PreviewData.speakers.uid, PreviewData.klipsch.uid]
+        let colors = [AlbumColor(hue: 0.95, saturation: 0.6, brightness: 0.98), AlbumColor(hue: 0.52, saturation: 0.6, brightness: 0.98), AlbumColor(hue: 0.12, saturation: 0.7, brightness: 0.98)]
+        let model = KodamaModel(
+            previewOutputs: [PreviewData.speakers, PreviewData.klipsch], apps: PreviewData.apps, settings: settings, defaultOutputID: PreviewData.speakers.id,
+            music: PreviewData.music, songs: SongRemote(ask: { $0 == .music ? "song" : nil }, colors: { _ in colors }))
+        await model.music.look()
+        await model.nowPlaying.look(at: [.music])
+        for (name, energy) in [("lively", 0.9), ("calm", 0.1)] {
+            model.beats.dance(to: Beat(period: 0.5, time: ProcessInfo.processInfo.systemUptime, energy: energy), at: .now)
+            let window = Panel()
+            window.setContentSize(CGSize(width: Design.menuWidth, height: Design.maxPanelHeight))
+            window.contentView = NSHostingView(rootView: PanelView(height: Design.maxPanelHeight) { MenuContent(model: model).environment(\.forestTime, Self.noon) })
+            window.orderFrontRegardless()
+            try await Task.sleep(for: .seconds(2.5))
+            for frame in 10..<34 {
+                try await Task.sleep(for: .milliseconds(70))
+                try capture(window, as: "dancing-\(name)-\(frame)")
+            }
+            window.close()
+        }
     }
 
     @Test func arrival() async throws {
