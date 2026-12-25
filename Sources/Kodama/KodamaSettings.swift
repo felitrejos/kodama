@@ -24,6 +24,8 @@ struct KodamaSettings: Codable, Equatable {
     var showsRope = false
     /// Whether spirits come out onto the desktop, as when their speaker connects.
     var letsSpiritsOut = true
+    /// Whether macOS has let Kodama hear what apps play.
+    var hearsApps = false
     /// Whether the opening has played.
     var hasSeenOpening = false
     /// Alignment results, one for each set of speakers you aligned.
@@ -55,7 +57,7 @@ struct KodamaSettings: Codable, Equatable {
 
     private enum CodingKeys: String, CodingKey {
         case ticks, lastTogether, speakerNames, alignments, hiddenOutputs
-        case setups, lastConnected, listensForSync, showsMusicSpeakers, showsRope, letsSpiritsOut, hasSeenOpening, looks
+        case setups, lastConnected, listensForSync, showsMusicSpeakers, showsRope, letsSpiritsOut, hearsApps, hasSeenOpening, looks
         case appVolumes, mutedApps, appRoutes, hiddenApps, skippedDriverVersion
         /// Named when Kodama was Kodo.
         case kodamaVolumes = "kodoVolumes", kodamaMutes = "kodoMutes"
@@ -102,6 +104,7 @@ struct KodamaSettings: Codable, Equatable {
         showsMusicSpeakers = try container.decodeIfPresent(Bool.self, forKey: .showsMusicSpeakers) ?? false
         showsRope = try container.decodeIfPresent(Bool.self, forKey: .showsRope) ?? false
         letsSpiritsOut = try container.decodeIfPresent(Bool.self, forKey: .letsSpiritsOut) ?? true
+        hearsApps = try container.decodeIfPresent(Bool.self, forKey: .hearsApps) ?? false
         hasSeenOpening = try container.decodeIfPresent(Bool.self, forKey: .hasSeenOpening) ?? false
         hiddenOutputs = try container.decodeIfPresent(Set<String>.self, forKey: .hiddenOutputs) ?? []
         looks = try container.decodeIfPresent([String: Look].self, forKey: .looks) ?? [:]
@@ -149,6 +152,7 @@ struct KodamaSettings: Codable, Equatable {
         try container.encode(showsMusicSpeakers, forKey: .showsMusicSpeakers)
         try container.encode(showsRope, forKey: .showsRope)
         try container.encode(letsSpiritsOut, forKey: .letsSpiritsOut)
+        try container.encode(hearsApps, forKey: .hearsApps)
         try container.encode(hasSeenOpening, forKey: .hasSeenOpening)
         try container.encode(hiddenOutputs, forKey: .hiddenOutputs)
         try container.encode(looks, forKey: .looks)

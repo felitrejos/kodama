@@ -119,7 +119,7 @@ private struct SpeakerSpirit: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        Sway(isMoving: isActive && !isWaiting && isMusicPlaying && !reduceMotion, lag: [.aligned, .inStep].contains(model.alignment.status) ? 0 : lag) {
+        Sway(dance: model.beats.dance, isMoving: isActive && !isWaiting && isMusicPlaying && !reduceMotion, lag: [.aligned, .inStep].contains(model.alignment.status) ? 0 : lag) {
             LivingSpirit(shape: output.spirit, unit: unit, look: model.store.settings.look(of: output.uid), isAwake: isActive && !isWaiting, target: target, knocks: knocks)
         }
         .contentShape(.rect)
@@ -200,17 +200,17 @@ private struct SpeakerSpirit: View {
 /// Rocks its content on its foot while music plays. The angle comes from the clock, so every
 /// spirit playing rocks in step with the others, or `lag` turns behind.
 struct Sway<Content: View>: View {
+    let dance: Dance
     let isMoving: Bool
     let lag: Double
     @ViewBuilder let content: Content
 
-    private static var period: Double { 2.4 }
-
     var body: some View {
         TimelineView(.animation(minimumInterval: 1 / 60, paused: !isMoving)) { context in
-            let phase = context.date.timeIntervalSinceReferenceDate / Self.period * 2 * .pi - lag * 2 * .pi
+            let pose = isMoving ? dance.pose(at: context.date, lag: lag) : (sway: 0, dip: 0)
             content
-                .rotationEffect(.degrees(isMoving ? 2.6 * sin(phase) : 0), anchor: .bottom)
+                .scaleEffect(x: 1 + 0.05 * pose.dip, y: 1 - 0.07 * pose.dip, anchor: .bottom)
+                .rotationEffect(.degrees(2.8 * pose.sway), anchor: .bottom)
                 .animation(isMoving ? nil : .spring(duration: 0.6), value: isMoving)
         }
     }

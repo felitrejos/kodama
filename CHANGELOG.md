@@ -6,6 +6,8 @@ What changed in each version of Kodama.
 
 - When a speaker connects, its spirit peeks in from the top of the screen and hops into the
   menu bar. Turn this off in Settings, General, with Let spirits out.
+- The spirits dance to the beat of what's playing. When there's no beat to find, they keep
+  their own slow rhythm.
 - Apple Music's AirPlay speakers, like a HomePod, can stand in the clearing too. Wake one and
   Music plays there along with your Mac, kept in step by macOS. Turn it on in Settings, under
   Speakers.

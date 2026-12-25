@@ -44,14 +44,18 @@ final class UnisonEngine {
         // good reference. Bluetooth devices drift and get resampled against it.
         let clockDevice = outputs.first { $0.uid == clockUID } ?? outputs.first { $0.transport == .builtIn } ?? outputs[0]
         self.clockDevice = clockDevice
-        let originalSampleRates = Dictionary(uniqueKeysWithValues: outputs.map { ($0, $0.nominalSampleRate) })
-        self.originalSampleRates = originalSampleRates
+        var originalSampleRates = Dictionary(uniqueKeysWithValues: outputs.map { ($0, $0.nominalSampleRate) })
+        let sampleRate: Double
         do {
             sampleRate = try Self.prepareCommonSampleRate(for: outputs, preferring: clockDevice)
         } catch {
             Self.restore(originalSampleRates)
             throw error
         }
+        self.sampleRate = sampleRate
+        // One that ran at this rate already may be given another by an engine that starts later.
+        originalSampleRates = originalSampleRates.filter { $0.value != sampleRate }
+        self.originalSampleRates = originalSampleRates
 
         let description: [String: Any] = [
             kAudioAggregateDeviceNameKey: "Kodama",
@@ -88,7 +92,6 @@ final class UnisonEngine {
         if let bufferFrames {
             try? aggregateID.write(kAudioDevicePropertyBufferFrameSize, bufferFrames)
         }
-        let sampleRate = sampleRate
         do {
             let bufferGroups = try Self.bufferGroups(aggregateID: aggregateID, outputs: outputs)
             state = RenderState(
@@ -118,6 +121,7 @@ final class UnisonEngine {
         guard procID == nil else {
             return
         }
+        state.startAtTargets()
 
         var procID: AudioDeviceIOProcID?
         try check(
@@ -225,22 +229,47 @@ final class UnisonEngine {
     /// What Kodama played, mixed to mono and before any speaker's delay, for the stretch that
     /// reached the outputs starting at `hostTime`. Nil if it's no longer in the history.
     func program(from hostTime: UInt64, seconds: Double) -> [Float]? {
-        var anchorTime: UInt64
-        var anchorFrame: Int
-        repeat {
-            anchorTime = state.cycleHostTime.load(ordering: .acquiring)
-            anchorFrame = state.cycleStartFrame.load(ordering: .relaxed)
-        } while anchorTime != state.cycleHostTime.load(ordering: .acquiring)
-
-        let offset = (Double(AudioConvertHostTimeToNanos(hostTime)) - Double(AudioConvertHostTimeToNanos(anchorTime))) / 1e9
-        let start = anchorFrame + Int((offset * sampleRate).rounded())
+        let anchor = anchor
+        let offset = (Double(AudioConvertHostTimeToNanos(hostTime)) - Double(AudioConvertHostTimeToNanos(anchor.time))) / 1e9
+        let start = anchor.frame + Int((offset * sampleRate).rounded())
         let count = Int(seconds * sampleRate)
-        let line = state.delayLine
-        // Stay clear of the oldest frames, which the audio thread is about to overwrite.
-        guard start >= line.framesWritten - line.capacity + Int(sampleRate * 0.5), start + count <= line.framesWritten else {
+        guard start >= oldestFrame, start + count <= state.delayLine.framesWritten else {
             return nil
         }
-        return (start..<start + count).map { frame in
+        return program(start..<start + count)
+    }
+
+    /// What Kodama played from `frame` on, or all it still has, with when that reached the
+    /// outputs, in seconds of host time, and the frame to go on from.
+    func program(since frame: Int?) -> (samples: [Float], time: Double, end: Int)? {
+        let anchor = anchor
+        let start = max(frame ?? 0, oldestFrame, 0)
+        guard anchor.time > 0, start < anchor.frame else {
+            return nil
+        }
+        let time = Double(AudioConvertHostTimeToNanos(anchor.time)) / 1e9 - Double(anchor.frame - start) / sampleRate
+        return (program(start..<anchor.frame), time, anchor.frame)
+    }
+
+    /// Where the newest cycle starts in the program, and when it reached the outputs.
+    private var anchor: (time: UInt64, frame: Int) {
+        while true {
+            let time = state.cycleHostTime.load(ordering: .acquiring)
+            let frame = state.cycleStartFrame.load(ordering: .relaxed)
+            if time == state.cycleHostTime.load(ordering: .acquiring) {
+                return (time, frame)
+            }
+        }
+    }
+
+    /// Clear of the oldest frames, which the audio thread is about to overwrite.
+    private var oldestFrame: Int {
+        state.delayLine.framesWritten - state.delayLine.capacity + Int(sampleRate * 0.5)
+    }
+
+    private func program(_ frames: Range<Int>) -> [Float] {
+        let line = state.delayLine
+        return frames.map { frame in
             (line.sample(channel: 0, atFrame: frame) + line.sample(channel: 1, atFrame: frame)) / 2
         }
     }

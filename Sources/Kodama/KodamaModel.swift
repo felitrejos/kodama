@@ -16,6 +16,7 @@ final class KodamaModel {
     let alignment: Alignment
     let soundMenu: SoundMenuDriver
     let music: MusicSpeakers
+    let beats: BeatListener
 
     /// Told when speakers connect or leave.
     @ObservationIgnored var outputsChanged: () -> Void = {}
@@ -32,6 +33,7 @@ final class KodamaModel {
         alignment = Alignment(store: store, rooms: rooms, mixer: mixer, engines: engines, problems: problems)
         soundMenu = SoundMenuDriver(store: store, rooms: rooms, problems: problems, status: kodamaOutputStatus)
         self.music = MusicSpeakers(store: store, remote: music)
+        beats = BeatListener(store: store, devices: devices, rooms: rooms, engines: engines)
     }
 
     /// Kodama on this Mac's audio, with the settings saved last time.
@@ -91,6 +93,7 @@ final class KodamaModel {
         isMenuOpen = open
         devices.setWatchesEveryLevel(open)
         music.setWatches(open)
+        beats.setListens(open && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
         if open {
             mixer.refreshPlayback()
             refreshHardwareLevels()

@@ -17,15 +17,21 @@ final class SystemAudioTap {
         return try SystemAudioTap(description: description, name: "Kodama system audio")
     }
 
+    /// Everything the Mac plays, except Kodama, left to play as it does.
+    static func overhearing() throws -> SystemAudioTap {
+        let description = CATapDescription(stereoGlobalTapButExcludeProcesses: try ownProcessList())
+        return try SystemAudioTap(description: description, name: "Kodama beat", mutes: false)
+    }
+
     /// Only what these processes play, mixed to stereo.
     static func app(_ processes: [AudioObjectID], name: String) throws -> SystemAudioTap {
         try SystemAudioTap(description: CATapDescription(stereoMixdownOfProcesses: processes), name: "Kodama \(name)")
     }
 
-    private init(description: CATapDescription, name: String) throws {
+    private init(description: CATapDescription, name: String, mutes: Bool = true) throws {
         description.name = name
         description.isPrivate = true
-        description.muteBehavior = .muted
+        description.muteBehavior = mutes ? .muted : .unmuted
 
         var tapID = AudioObjectID(kAudioObjectUnknown)
         try check(AudioHardwareCreateProcessTap(description, &tapID), "Creating the \(name) tap")
