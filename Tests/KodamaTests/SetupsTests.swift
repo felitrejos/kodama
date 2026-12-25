@@ -259,6 +259,20 @@ struct SetupsTests {
         #expect(model([speakers], store).rooms.awaySpeakers.map(\.name) == [airPods.name])
     }
 
+    @Test func aSpeakerThatIsntHereKnocksOnTheMac() throws {
+        let store = newStore(ticks: ["speakers", "klipsch"])
+        store.settings.kodamaVolumes = ["klipsch": 0.5]
+        let here = model([klipsch, speakers], store)
+        here.rooms.outputsWillChange(now: later)
+        here.rooms.followOutputs(arrivals: [])
+        for (outputs, heard, gain) in [([klipsch, speakers], klipsch, 0.5), ([airPods, speakers], speakers, 0.5)] as [([AudioDevice], AudioDevice, Float)] {
+            let model = model(outputs, store)
+            let klipsch = try #require(model.knownSpeakers.first { $0.id == "klipsch" })
+            let knock = try #require(model.knock(of: klipsch))
+            #expect(knock.output == heard && knock.gain == gain)
+        }
+    }
+
     @Test func aHiddenSpeakerThatLeftCanBeForgotten() {
         let store = newStore(ticks: ["speakers"])
         store.settings.speakerNames = ["klipsch": "Klipsch KD-400"]

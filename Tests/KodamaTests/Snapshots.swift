@@ -54,9 +54,8 @@ struct Snapshots {
             for pane in SettingsPane.allCases {
                 let model = PreviewData.model(kodamaOutputStatus: .installed, hiddenApps: ["Dia"])
                 model.store.settings.speakerNames["den"] = "Den Speaker"
-                let size = CGSize(width: SettingsView.size.width, height: pane == .speakers ? 690 : SettingsView.size.height)
                 let view = SettingsView(model: model, updates: NoUpdates(), playWelcome: {}, pane: pane).environment(\.appearsActive, true)
-                let window = GlassWindow(size: size, content: view)
+                let window = GlassWindow(size: SettingsView.size, content: view)
                 window.appearance = NSAppearance(named: scheme == .light ? .aqua : .darkAqua)
                 window.makeKeyAndOrderFront(nil)
                 try await Task.sleep(for: .milliseconds(700))
@@ -79,17 +78,22 @@ struct Snapshots {
             let model = KodamaModel(previewOutputs: [PreviewData.speakers, PreviewData.klipsch], apps: [], settings: settings, defaultOutputID: PreviewData.speakers.id, music: remote)
             await model.music.look()
             let view = SettingsView(model: model, updates: NoUpdates(), playWelcome: {}, pane: .speakers).environment(\.appearsActive, true)
-            let window = GlassWindow(size: CGSize(width: SettingsView.size.width, height: 690), content: view)
+            let window = GlassWindow(size: SettingsView.size, content: view)
             window.appearance = NSAppearance(named: .darkAqua)
             window.makeKeyAndOrderFront(nil)
             try await Task.sleep(for: .milliseconds(700))
             try capture(window, as: "music-\(name)")
             window.close()
         }
-        for (name, id) in [("closed", nil), ("klipsch", "klipsch"), ("speakers", "speakers"), ("airpods", "airpods")] as [(String, String?)] {
+        // More of them than fit.
+        model.store.settings.appRoutes = Dictionary(uniqueKeysWithValues: (1...7).map { ("app \($0)", "away \($0)") })
+        for index in 1...7 {
+            model.store.settings.speakerNames["away \(index)"] = "The Speaker With a Very Long Name in Room \(index)"
+        }
+        for (name, id) in [("closed", nil), ("klipsch", "klipsch"), ("speakers", "speakers"), ("airpods", "airpods"), ("away", "away 1")] as [(String, String?)] {
             for scheme in [ColorScheme.light, .dark] {
                 let view = SettingsView(model: model, updates: NoUpdates(), playWelcome: {}, pane: .speakers, dressed: id).environment(\.appearsActive, true)
-                let window = GlassWindow(size: CGSize(width: SettingsView.size.width, height: id == nil ? 690 : SettingsView.size.height), content: view)
+                let window = GlassWindow(size: SettingsView.size, content: view)
                 window.appearance = NSAppearance(named: scheme == .light ? .aqua : .darkAqua)
                 window.makeKeyAndOrderFront(nil)
                 try await Task.sleep(for: .milliseconds(700))
@@ -127,7 +131,7 @@ struct Snapshots {
 
     @Test func playing() async throws {
         let play = Playground()
-        let window = GlassWindow(size: CGSize(width: 356, height: 168), content: SpeakerGathering(model: PreviewData.model(), play: play).environment(\.appearsActive, true))
+        let window = GlassWindow(size: CGSize(width: 363, height: 168), content: SpeakerGathering(model: PreviewData.model(), lit: nil, light: { _ in }, play: play).environment(\.appearsActive, true))
         window.makeKeyAndOrderFront(nil)
         defer { window.close() }
         try await Task.sleep(for: .milliseconds(600))

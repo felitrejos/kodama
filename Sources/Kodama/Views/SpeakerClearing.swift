@@ -55,7 +55,7 @@ struct SpeakerClearing: View {
                         name: names[index], symbol: index < outputs.count ? nil : musicSpeakers[index - outputs.count].symbolName, x: Self.inset + row.centers[index],
                         bottom: geometry.size.height - Self.floor - tallest * row.unit - 6,
                         reserved: model.alignment.isOffered ? AlignButton.reservedSize : .zero)
-                        .transition(.opacity)
+                        .transition(.nameTag)
                 }
             }
             .animation(Design.animation(reducingMotion: reduceMotion), value: ids)
@@ -216,14 +216,21 @@ struct Sway<Content: View>: View {
     }
 }
 
-/// A speaker's name over its spirit's head, kept inside the clearing and clear of Align.
-private struct NameTag: View {
+extension AnyTransition {
+    /// Fades in and goes at once, so a quick sweep over the spirits never shows two names.
+    static var nameTag: AnyTransition {
+        .asymmetric(insertion: .opacity, removal: .identity)
+    }
+}
+
+/// A speaker's name over its spirit's head, kept inside the picture and clear of Align.
+struct NameTag: View {
     let name: String
     /// Tells an AirPlay speaker from the others.
-    let symbol: String?
+    var symbol: String?
     let x: CGFloat
     let bottom: CGFloat
-    let reserved: CGSize
+    var reserved = CGSize.zero
 
     var body: some View {
         Placed(x: x, bottom: max(bottom, 30), reserved: reserved) {
@@ -235,6 +242,7 @@ private struct NameTag: View {
                 }
                 Text(name)
                     .lineLimit(1)
+                    .truncationMode(.middle)
             }
             .font(.system(size: 11, weight: .medium))
             .padding(.horizontal, 9)
@@ -255,8 +263,9 @@ private struct NameTag: View {
         }
 
         func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) {
-            let size = subviews[0].sizeThatFits(ProposedViewSize(width: bounds.width - 16 - reserved.width, height: nil))
-            let end = bounds.width - 8 - (bottom - size.height < reserved.height ? reserved.width : 0)
+            let top = bottom - subviews[0].sizeThatFits(.unspecified).height
+            let end = bounds.width - 8 - (top < reserved.height ? reserved.width : 0)
+            let size = subviews[0].sizeThatFits(ProposedViewSize(width: end - 8, height: nil))
             let left = min(max(x - size.width / 2, 8), end - size.width)
             subviews[0].place(at: CGPoint(x: bounds.minX + left, y: bounds.minY + bottom - size.height), proposal: ProposedViewSize(size))
         }

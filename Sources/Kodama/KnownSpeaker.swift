@@ -16,10 +16,6 @@ struct KnownSpeaker: Identifiable {
         if case .here(let output) = place { output } else { nil }
     }
 
-    var isMusic: Bool {
-        if case .music = place { true } else { false }
-    }
-
     var isAway: Bool {
         if case .away = place { true } else { false }
     }
@@ -39,5 +35,14 @@ extension KodamaModel {
                 id: speaker.uid, name: speaker.name, macName: speaker.macName, shape: SpiritShape(named: speaker.macName, uid: speaker.uid),
                 symbol: AudioDevice.symbolName(named: speaker.macName), place: .away)
         }
+    }
+
+    /// What a speaker's spirit knocks through, and how loud: the speaker itself or, for one
+    /// Kodama can't play on right now, the Mac, more softly.
+    func knock(of speaker: KnownSpeaker) -> (output: AudioDevice, gain: Float)? {
+        guard let output = speaker.output ?? devices.outputs.first(where: { $0.transport == .builtIn }) ?? devices.defaultOutput else {
+            return nil
+        }
+        return (output, (devices.kodamaGains[output.uid] ?? 1) * (speaker.output == nil ? 0.5 : 1))
     }
 }

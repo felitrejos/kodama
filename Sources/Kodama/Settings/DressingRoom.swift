@@ -1,9 +1,10 @@
 import SwiftUI
 
-/// Where you name a speaker and dress its spirit.
+/// Where you name a speaker, dress its spirit and keep it out of the panel.
 struct DressingRoom: View {
-    let store: SettingsStore
+    let model: KodamaModel
     let speaker: KnownSpeaker
+    let forget: () -> Void
 
     @State private var pointer: CGPoint?
     @State private var knocks = 0
@@ -12,7 +13,7 @@ struct DressingRoom: View {
     private static let floor: CGFloat = 22
 
     var body: some View {
-        let look = store.settings.look(of: speaker.id)
+        let look = model.store.settings.look(of: speaker.id)
         scene(look)
         SettingCard {
             SettingRow(title: "Name") {
@@ -28,6 +29,25 @@ struct DressingRoom: View {
             choices(.hat, [nil] + Look.Hat.allCases, for: \.hat, in: look)
         }
         .onChange(of: [look.wood.rawValue, look.rope.rawValue, look.hat?.rawValue]) { knocks += 1 }
+        switch speaker.place {
+        case .here(let output):
+            SettingCard {
+                SettingRow(title: "Show in the menu bar", help: "Lists it when you click the Kodama icon.") {
+                    SettingSwitch(title: "Show in the menu bar", isOn: Binding(
+                        get: { model.devices.listedOutputs.contains(output) },
+                        set: { $0 ? model.rooms.show(output) : model.rooms.hide(output) }))
+                }
+            }
+        case .away:
+            SettingCard {
+                SettingRow(title: "Not connected") {
+                    Button("Forget", action: forget)
+                        .accessibilityLabel("Forget \(speaker.name)")
+                }
+            }
+        case .music:
+            EmptyView()
+        }
     }
 
     private static func unit(_ shape: SpiritShape) -> CGFloat {
@@ -91,9 +111,9 @@ struct DressingRoom: View {
     }
 
     private func dress(_ change: (inout Look) -> Void) {
-        var look = store.settings.look(of: speaker.id)
+        var look = model.store.settings.look(of: speaker.id)
         change(&look)
-        store.settings.looks[speaker.id] = look == Look() ? nil : look
+        model.store.settings.looks[speaker.id] = look == Look() ? nil : look
     }
 }
 

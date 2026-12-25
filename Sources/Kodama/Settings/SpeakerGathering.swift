@@ -1,12 +1,19 @@
 import SwiftUI
 
-/// Every speaker Kodama knows, awake while it's connected. Poke one and it jumps, and you hear
-/// it knock from that speaker. Pick one up and it swings from the pointer; let go and it lands
-/// with a knock and hops back. The others watch.
+/// Every speaker Kodama knows, awake while it's connected, with a light on the one you
+/// pointed at last. Poke one and it jumps, and it knocks from that speaker, or from the
+/// Mac if Kodama can't play there. Take hold of one and it swings from the pointer; let go and
+/// it lands with a knock and hops back. The others watch.
 struct SpeakerGathering: View {
     let model: KodamaModel
+    let lit: String?
+    let light: (String) -> Void
 
     @State private var pointer: CGPoint?
+    @State private var hovered: String?
+    /// How far along a forest wider than the window you are.
+    @State private var scrolled: CGFloat = 0
+    @State private var scroll = ScrollPosition(edge: .leading)
     @State var play = Playground()
     /// Goes up with each one, to look away a while after the last.
     @State private var knocks = 0
@@ -17,18 +24,20 @@ struct SpeakerGathering: View {
     private static let height: CGFloat = 168
     private static let floor: CGFloat = 20
     private static let inset: CGFloat = 20
+    private static let unit: CGFloat = 21
+    /// The smallest they get. With more than fit then, the forest scrolls.
+    private static let smallestUnit: CGFloat = 14
 
     private struct Guest: Identifiable {
         let id: String
         let name: String
         let shape: SpiritShape
-        /// What it knocks from.
-        let output: AudioDevice?
+        let knock: (output: AudioDevice, gain: Float)?
         let look: Look
         let isAwake: Bool
         /// Where it stands.
-        var home = CGPoint.zero
-        var unit: CGFloat = 1
+        let home: CGPoint
+        let unit: CGFloat
 
         /// How high it can go with its eyes still in the picture, in units.
         var room: Double {
@@ -38,38 +47,42 @@ struct SpeakerGathering: View {
 
     var body: some View {
         GeometryReader { geometry in
-            let guests = guests(in: geometry.size)
-            ZStack(alignment: .topLeading) {
-                Color.clear
-                ForEach(guests) { guest in
-                    let puppet = play[guest.id]
-                    SpiritShadow(shape: guest.shape, unit: guest.unit, height: puppet.height)
-                        .position(x: guest.home.x + puppet.x * guest.unit, y: guest.home.y)
+            let shapes = model.knownSpeakers.map(\.shape)
+            let width = max(geometry.size.width, SpiritRow.length(of: shapes) * Self.smallestUnit + 2 * Self.inset)
+            let guests = guests(across: width)
+            ScrollView(.horizontal) {
+                stage(guests, width: width)
+            }
+            .scrollPosition($scroll)
+            .scrollIndicators(.never)
+            .scrollDisabled(width <= geometry.size.width)
+            .onScrollGeometryChange(for: CGFloat.self, of: \.contentOffset.x) { scrolled = $1 }
+            .onChange(of: lit) {
+                // Not from under the pointer.
+                guard pointer == nil, let guest = guests.first(where: { $0.id == lit }) else {
+                    return
                 }
-                ForEach(guests) { guest in
-                    spirit(guest, among: guests)
-                        .zIndex(play.grips[guest.id] == nil ? 0 : 1)
+                withAnimation(reduceMotion ? nil : .smooth(duration: 0.35)) {
+                    scroll.scrollTo(x: min(max(guest.home.x - geometry.size.width / 2, 0), width - geometry.size.width))
                 }
             }
-            .animation(Design.animation, value: guests.map(\.id))
-            .onChange(of: guests.map(\.id)) { play.keep(only: Set($1)) }
-            .background { clock(guests, width: geometry.size.width) }
+            ZStack {
+                if let guest = guests.first(where: { $0.id == hovered }), play.star == nil {
+                    let tallest = guests.map(\.shape.height).max() ?? 0
+                    NameTag(name: guest.name, x: guest.home.x - scrolled, bottom: guest.home.y - tallest * guest.unit - 6)
+                        .transition(.nameTag)
+                }
+            }
+            .animation(.easeOut(duration: 0.12), value: hovered)
         }
         .frame(height: Self.height)
         .background { ClearingBackdrop() }
+        .environment(\.colorScheme, .dark)
         .clipShape(.rect(cornerRadius: 20))
         .overlay {
             RoundedRectangle(cornerRadius: 20)
                 .strokeBorder(.white.opacity(0.09))
                 .allowsHitTesting(false)
-        }
-        .coordinateSpace(.named(Self.space))
-        .onContinuousHover(coordinateSpace: .named(Self.space)) { phase in
-            if case .active(let location) = phase {
-                pointer = location
-            } else {
-                pointer = nil
-            }
         }
         .task(id: knocks) {
             try? await Task.sleep(for: .seconds(1.2))
@@ -79,18 +92,47 @@ struct SpeakerGathering: View {
         }
     }
 
-    private func guests(in size: CGSize) -> [Guest] {
-        var guests = model.knownSpeakers.prefix(8).map { speaker in
+    private func stage(_ guests: [Guest], width: CGFloat) -> some View {
+        ZStack(alignment: .topLeading) {
+            if let guest = guests.first(where: { $0.id == lit }) {
+                Sunbeam(width: guest.shape.width * guest.unit)
+                    .frame(height: guest.home.y + 10)
+                    .position(x: guest.home.x, y: (guest.home.y + 10) / 2)
+                    .animation(reduceMotion ? nil : .spring(duration: 0.5, bounce: 0.15), value: lit)
+            }
+            ForEach(guests) { guest in
+                let puppet = play[guest.id]
+                SpiritShadow(shape: guest.shape, unit: guest.unit, height: puppet.height)
+                    .position(x: guest.home.x + puppet.x * guest.unit, y: guest.home.y)
+            }
+            ForEach(guests) { guest in
+                spirit(guest, among: guests)
+                    .zIndex(play.grips[guest.id] == nil ? 0 : 1)
+            }
+        }
+        .frame(width: width, height: Self.height)
+        .animation(reduceMotion ? nil : Design.animation, value: guests.map(\.id))
+        .onChange(of: guests.map(\.id)) { play.keep(only: Set($1)) }
+        .background { clock(guests, width: width) }
+        .coordinateSpace(.named(Self.space))
+        .onContinuousHover(coordinateSpace: .named(Self.space)) { phase in
+            if case .active(let location) = phase {
+                pointer = location
+            } else {
+                pointer = nil
+            }
+        }
+    }
+
+    private func guests(across width: CGFloat) -> [Guest] {
+        let speakers = model.knownSpeakers
+        let row = SpiritRow(speakers.map(\.shape), width: width - 2 * Self.inset, unit: Self.unit)
+        return zip(speakers, row.centers).map { speaker, center in
             Guest(
-                id: speaker.id, name: speaker.name, shape: speaker.shape, output: speaker.output,
-                look: model.store.settings.look(of: speaker.id), isAwake: !speaker.isAway)
+                id: speaker.id, name: speaker.name, shape: speaker.shape, knock: model.knock(of: speaker),
+                look: model.store.settings.look(of: speaker.id), isAwake: !speaker.isAway,
+                home: CGPoint(x: Self.inset + center, y: Self.height - Self.floor), unit: row.unit)
         }
-        let row = SpiritRow(guests.map(\.shape), width: size.width - 2 * Self.inset, unit: 21)
-        for index in guests.indices {
-            guests[index].home = CGPoint(x: Self.inset + row.centers[index], y: size.height - Self.floor)
-            guests[index].unit = row.unit
-        }
-        return guests
     }
 
     private func spirit(_ guest: Guest, among guests: [Guest]) -> some View {
@@ -103,11 +145,18 @@ struct SpeakerGathering: View {
             .contentShape(.rect)
             .gesture(carrying(guest))
             .onTapGesture { poke(guest) }
-            .help(guest.name)
+            .onHover { inside in
+                if inside {
+                    hovered = guest.id
+                    light(guest.id)
+                } else if hovered == guest.id {
+                    hovered = nil
+                }
+            }
             .accessibilityElement()
             .accessibilityLabel("\(guest.name), \(guest.isAwake ? "connected" : "not connected")")
-            .accessibilityAddTraits(.isButton)
-            .accessibilityHint(guest.output == nil ? "Makes its spirit jump" : "Plays a knock through it")
+            .accessibilityAddTraits(guest.id == lit ? [.isButton, .isSelected] : .isButton)
+            .accessibilityHint("Knocks on it")
             .accessibilityAction { poke(guest) }
             .scaleEffect(x: 1 + puppet.squash.value * 0.7, y: 1 - puppet.squash.value, anchor: .bottom)
             .rotationEffect(.radians(puppet.roll), anchor: middle)
@@ -147,6 +196,7 @@ struct SpeakerGathering: View {
     // MARK: - Playing
 
     private func poke(_ guest: Guest) {
+        light(guest.id)
         play.poke(guest.id, room: reduceMotion ? nil : guest.room)
         Trackpad.tap()
         knock(guest)
@@ -154,8 +204,8 @@ struct SpeakerGathering: View {
 
     private func knock(_ guest: Guest, strength: Double = 1) {
         knocks += 1
-        if let output = guest.output {
-            player.play(guest.shape, on: output, gain: (model.devices.kodamaGains[output.uid] ?? 1) * Float(strength))
+        if let (output, gain) = guest.knock {
+            player.play(guest.shape, on: output, gain: gain * Float(strength))
         }
     }
 
@@ -166,6 +216,7 @@ struct SpeakerGathering: View {
         return DragGesture(minimumDistance: 3, coordinateSpace: .named(Self.space))
             .onChanged { drag in
                 if play.carried != guest.id {
+                    light(guest.id)
                     let (start, puppet) = (fromHome(drag.startLocation), play[guest.id])
                     play.pickUp(guest.id, at: CGPoint(x: start.x - puppet.x, y: start.y - puppet.height))
                     Trackpad.tap()
@@ -193,6 +244,41 @@ struct SpeakerGathering: View {
                         knock(guest, strength: 0.4 + 0.6 * impact)
                     }
                 }
+            }
+        }
+    }
+}
+
+/// Light that falls between the trees onto whoever stands in it.
+private struct Sunbeam: View {
+    let width: CGFloat
+
+    private static let light = Color(red: 1, green: 0.93, blue: 0.76)
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            Shaft()
+                .fill(LinearGradient(colors: [Self.light.opacity(0.42), Self.light.opacity(0.1)], startPoint: .top, endPoint: .bottom))
+                .blur(radius: 9)
+                .padding(.bottom, 10)
+            Ellipse()
+                .fill(EllipticalGradient(colors: [Self.light.opacity(0.6), Self.light.opacity(0)]))
+                .frame(height: 30)
+        }
+        .frame(width: width * 1.9)
+        .blendMode(.plusLighter)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private struct Shaft: Shape {
+        func path(in rect: CGRect) -> Path {
+            Path { path in
+                path.move(to: CGPoint(x: rect.midX + rect.width * 0.02, y: -20))
+                path.addLine(to: CGPoint(x: rect.midX + rect.width * 0.34, y: -20))
+                path.addLine(to: CGPoint(x: rect.maxX - rect.width * 0.12, y: rect.maxY))
+                path.addLine(to: CGPoint(x: rect.minX + rect.width * 0.12, y: rect.maxY))
+                path.closeSubpath()
             }
         }
     }

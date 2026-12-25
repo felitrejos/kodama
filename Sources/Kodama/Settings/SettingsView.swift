@@ -149,6 +149,17 @@ struct SettingsView: View {
         }
     }
 
+    /// Its spirit leaves the forest once you're back there to see it.
+    private func forget(_ speaker: KnownSpeaker) {
+        withAnimation(motion) {
+            dressed = nil
+        } completion: {
+            withAnimation(reduceMotion ? nil : Design.animation) {
+                model.rooms.forget(speaker.id)
+            }
+        }
+    }
+
     private var motion: Animation {
         reduceMotion ? .easeOut(duration: 0.2) : Swipe.settle
     }
@@ -175,7 +186,7 @@ struct SettingsView: View {
         } child: {
             if let shown = known.first(where: { $0.id == dressed ?? lastDressed }) {
                 scrolling {
-                    DressingRoom(store: model.store, speaker: shown)
+                    DressingRoom(model: model, speaker: shown) { forget(shown) }
                 }
                 .overlay(alignment: .topLeading) {
                     HStack(spacing: 0) {
@@ -412,46 +423,92 @@ private struct SpeakersPane: View {
     let model: KodamaModel
     let dress: (KnownSpeaker) -> Void
 
+    /// The one you pointed at last, in the forest or in the list. It stays lit between two
+    /// rows, where the pointer is on neither.
+    @State private var pointedAt: String?
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        SpeakerGathering(model: model)
         let known = model.knownSpeakers
-        SettingSection(title: "Your Speakers") {
+        let lit = (known.first { $0.id == pointedAt } ?? known.first)?.id
+        SpeakerGathering(model: model, lit: lit) { pointedAt = $0 }
+        if !known.isEmpty {
             SettingCard {
-                ForEach(known.filter { !$0.isMusic }, content: row)
-            }
-        }
-        SettingSection(title: "AirPlay") {
-            SettingCard {
-                SettingRow(title: "Show AirPlay speakers", help: musicHelp) {
-                    if model.music.isDenied {
-                        Button("Open") {
-                            openURL(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation")!)
-                        }
-                        .accessibilityLabel("Open Privacy & Security")
-                    }
-                    SettingSwitch(title: "Show AirPlay speakers", isOn: Binding(
-                        get: { model.music.isOn },
-                        set: { model.music.setOn($0) }))
-                }
-                ForEach(known.filter(\.isMusic)) { speaker in
-                    row(speaker)
-                        .transition(.opacity)
+                ForEach(known) { speaker in
+                    row(speaker, isLit: speaker.id == lit)
                 }
             }
         }
         SettingCard {
+            SettingRow(title: "Show AirPlay speakers", help: musicHelp) {
+                if model.music.isDenied {
+                    Button("Open") {
+                        openURL(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation")!)
+                    }
+                    .accessibilityLabel("Open Privacy & Security")
+                }
+                SettingSwitch(title: "Show AirPlay speakers", isOn: Binding(
+                    get: { model.music.isOn },
+                    set: { model.music.setOn($0) }))
+            }
             SettingRow(title: "Use the microphone to stay in sync") {
                 SettingSwitch(title: "Use the microphone to stay in sync", isOn: Binding(
                     get: { model.store.settings.listensForSync },
                     set: { model.store.settings.listensForSync = $0 }))
             }
         }
-        .animation(Design.animation, value: known.map(\.id))
         .task { await model.music.look() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             Task { await model.music.look() }
+        }
+    }
+
+    /// Opens the speaker's page. Only the one whose spirit is in the light says so.
+    private func row(_ speaker: KnownSpeaker, isLit: Bool) -> some View {
+        Button {
+            pointedAt = speaker.id
+            dress(speaker)
+        } label: {
+            HStack(spacing: 8) {
+                SpeakerSymbol(symbol: speaker.symbol, isActive: false)
+                Text(speaker.name)
+                    .foregroundStyle(speaker.isAway ? .secondary : .primary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                if let note = note(on: speaker) {
+                    Text(note)
+                        .foregroundStyle(.secondary)
+                        .fixedSize()
+                }
+                Spacer(minLength: 0)
+                if isLit {
+                    Text("Customize")
+                        .fixedSize()
+                        .padding(.horizontal, 11)
+                        .frame(height: 24)
+                        .glassEffect(.regular.interactive(), in: .capsule)
+                }
+            }
+            .padding(.horizontal, 12)
+            .frame(height: 41)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .onHover { inside in
+            if inside {
+                pointedAt = speaker.id
+            }
+        }
+        .accessibilityLabel("Customize \(speaker.name)")
+        .accessibilityValue(speaker.isAway ? "Not connected" : note(on: speaker) ?? "")
+    }
+
+    private func note(on speaker: KnownSpeaker) -> String? {
+        switch speaker.place {
+        case .here(let output) where model.devices.hiddenOutputs.contains(output): "Hidden"
+        case .here(let output) where model.rooms.activeOutputs.contains(output) && !model.rooms.isWaiting(output): "Playing"
+        case .music(let speaker) where speaker.isSelected && model.music.isPlaying: "Playing"
+        default: nil
         }
     }
 
@@ -462,36 +519,6 @@ private struct SpeakersPane: View {
             "Open Music to see them."
         } else {
             "They play what\u{2019}s on in Apple Music."
-        }
-    }
-
-    private func row(_ speaker: KnownSpeaker) -> some View {
-        ListedRow(name: speaker.name, detail: detail(speaker), isDimmed: speaker.output.map(model.devices.hiddenOutputs.contains) ?? false, open: { dress(speaker) }) {
-            SpeakerSymbol(symbol: speaker.symbol, isActive: false)
-        } trailing: {
-            switch speaker.place {
-            case .here(let output):
-                EyeButton(name: speaker.name, isShown: Binding(
-                    get: { model.devices.listedOutputs.contains(output) },
-                    set: { $0 ? model.rooms.show(output) : model.rooms.hide(output) }))
-            case .away:
-                RowButton(symbol: "xmark", help: "Forget this speaker") {
-                    withAnimation(Design.animation) {
-                        model.rooms.forget(speaker.id)
-                    }
-                }
-                .accessibilityLabel("Forget \(speaker.name)")
-            case .music:
-                EmptyView()
-            }
-        }
-    }
-
-    private func detail(_ speaker: KnownSpeaker) -> String? {
-        switch speaker.place {
-        case .here(let output): model.rooms.activeOutputs.contains(output) && !model.rooms.isWaiting(output) ? "Playing" : nil
-        case .music(let speaker): speaker.isSelected && model.music.isPlaying ? "Playing" : nil
-        case .away: "Not connected"
         }
     }
 }
