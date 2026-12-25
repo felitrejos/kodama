@@ -46,12 +46,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var update: GlassWindow?
     private var stage: OpeningStage?
     private var guide: Guide?
+    private var visits: Visits?
     private lazy var updater = Updater(show: { [weak self] in self?.openUpdate(focused: $0) }, close: { [weak self] in self?.update?.close() })
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.mainMenu = mainMenu
-        menuBar = MenuBarController(model: model) { [weak self] in self?.openSettings() }
-        menuBar?.isTaken = { [weak self] in self?.guide != nil && NSApp.isActive }
+        let menuBar = MenuBarController(model: model) { [weak self] in self?.openSettings() }
+        menuBar.isTaken = { [weak self] in self?.guide != nil && NSApp.isActive }
+        self.menuBar = menuBar
+        letSpiritsOut(from: menuBar)
         model.soundMenu.failed = { SoundMenuPrompt.showFailure($0) }
         updater.start()
         SoundMenuPrompt.askIfNeeded(model.soundMenu) { [weak self] in
@@ -66,6 +69,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    private func letSpiritsOut(from menuBar: MenuBarController) {
+        let visits = Visits(store: model.store, devices: model.devices, menuBar: menuBar)
+        visits.isTaken = { [weak self, weak menuBar] in menuBar?.isOpen == true || self?.stage != nil || self?.guide != nil }
+        menuBar.opens = { [weak visits] in visits?.leave() }
+        model.outputsChanged = { [weak visits] in visits?.outputsChanged() }
+        self.visits = visits
+    }
+
     // MARK: - The opening
 
     private func playOpening() {
@@ -74,6 +85,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         settings?.close()
         guide?.card.close()
+        visits?.leave()
         let outputs = Opening.cast(from: model.devices)
         guard let first = outputs.first, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
             model.store.settings.hasSeenOpening = true

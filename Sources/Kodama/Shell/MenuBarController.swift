@@ -13,6 +13,13 @@ final class MenuBarController: NSObject {
     private var host: NSView?
     /// Whether something else hangs from the icon, so the panel stays closed.
     var isTaken: () -> Bool = { false }
+    /// Told when the panel opens.
+    var opens: () -> Void = {}
+
+    var isOpen: Bool {
+        host != nil
+    }
+
     /// Close the panel on a click anywhere else, as a menu would: in another app, or in
     /// another of Kodama's windows.
     private var monitors: [Any] = []
@@ -87,8 +94,12 @@ final class MenuBarController: NSObject {
     func setIconHidden(_ hidden: Bool) {
         icon.alphaValue = hidden ? 0 : 1
         if !hidden {
-            icon.addSymbolEffect(.bounce)
+            bounceIcon()
         }
+    }
+
+    func bounceIcon() {
+        icon.addSymbolEffect(.bounce)
     }
 
     private func open() {
@@ -98,6 +109,7 @@ final class MenuBarController: NSObject {
             }
             return
         }
+        opens()
         model.setMenuOpen(true)
         let height = min(Design.maxPanelHeight, screen.visibleFrame.height * Design.maxPanelScreenShare)
         let host = NSHostingView(rootView: PanelView(height: height) { MenuContent(model: model) })

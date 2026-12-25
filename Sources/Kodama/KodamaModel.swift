@@ -17,6 +17,8 @@ final class KodamaModel {
     let soundMenu: SoundMenuDriver
     let music: MusicSpeakers
 
+    /// Told when speakers connect or leave.
+    @ObservationIgnored var outputsChanged: () -> Void = {}
     /// Whether the menu is showing. While it's open Kodama follows every speaker's level.
     @ObservationIgnored private var isMenuOpen = false
 
@@ -133,6 +135,7 @@ final class KodamaModel {
             }
             if let arrivals {
                 rooms.followOutputs(arrivals: arrivals)
+                outputsChanged()
             }
         }
         refreshHardwareLevels()

@@ -309,6 +309,9 @@ private struct GeneralPane: View {
             if model.soundMenu.status != .unavailable {
                 SoundMenuItem(soundMenu: model.soundMenu)
             }
+            SettingRow(title: "Let spirits out", help: "One peeks in when its speaker connects.") {
+                SettingSwitch(title: "Let spirits out", isOn: Bindable(model.store).settings.letsSpiritsOut)
+            }
             SettingRow(title: "Welcome") {
                 Button("Play again", action: playWelcome)
                     .accessibilityLabel("Play the welcome again")

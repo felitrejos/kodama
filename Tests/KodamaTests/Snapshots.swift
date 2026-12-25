@@ -225,6 +225,25 @@ struct Snapshots {
         window.close()
     }
 
+    @Test func peek() async throws {
+        for (output, look) in [(PreviewData.klipsch, Look(rope: .indigo, hat: .mushroom)), (PreviewData.airPods, Look()), (PreviewData.speakers, Look(wood: .birch, hat: .sprout))] {
+            let peek = Peek(id: output.uid, name: output.name, shape: output.spirit, menuBarHeight: 37, isStill: false)
+            let window = NSWindow(contentRect: NSRect(x: 200, y: 500, width: 364, height: peek.ceiling * peek.unit + 60), styleMask: .borderless, backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.backgroundColor = NSColor(srgbRed: 0.36, green: 0.46, blue: 0.62, alpha: 1)
+            window.contentView = NSHostingView(rootView: PeekView(peek: peek, look: look, x: 140, icon: CGRect(x: 215, y: 10, width: 18, height: 18)))
+            window.orderFrontRegardless()
+            for frame in 0..<20 {
+                for _ in 0..<12 {
+                    peek.advance(by: 1 / 60)
+                }
+                try await Task.sleep(for: .milliseconds(120))
+                try capture(window, as: "peek-\(output.uid)-\(frame + 10)")
+            }
+            window.close()
+        }
+    }
+
     @Test func walkthrough() async throws {
         for page in Walkthrough.Page.allCases {
             let card = GlassWindow(size: page.size, controls: .closable, content: Walkthrough(page: page, next: {}, openSettings: {}).environment(\.appearsActive, true))

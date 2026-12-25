@@ -4,13 +4,12 @@ import SwiftUI
 @MainActor
 final class OpeningStage {
     /// Just under the menu bar.
-    private static let level = NSWindow.Level(Int(CGWindowLevelForKey(.mainMenuWindow)) - 1)
+    static let level = NSWindow.Level(Int(CGWindowLevelForKey(.mainMenuWindow)) - 1)
 
     private let window: StageWindow
     private let opening: Opening
     private let menuBarHeight: CGFloat
-    private var link: CADisplayLink?
-    private var lastFrame: CFTimeInterval?
+    private var frames: FrameLoop?
     private var observers: [NSObjectProtocol] = []
 
     /// - Parameter icon: Kodama's place in the menu bar, on the screen.
@@ -38,9 +37,7 @@ final class OpeningStage {
         window.makeKeyAndOrderFront(nil)
         let layout = StageLayout(size: window.frame.size, reach: opening.reach)
         opening.begin(ceiling: layout.ceiling, brim: menuBarHeight / layout.unit)
-        let link = window.displayLink(target: self, selector: #selector(frame))
-        link.add(to: .main, forMode: .common)
-        self.link = link
+        frames = FrameLoop(in: window) { [opening] in opening.advance(by: $0) }
         let stop: @Sendable (Notification) -> Void = { [weak self] _ in
             MainActor.assumeIsolated { self?.opening.stop() }
         }
@@ -83,16 +80,10 @@ final class OpeningStage {
         NSAnimationContext.animate(.easeInOut(duration: 0.6)) {
             window.animator().alphaValue = 0
         } completion: { [self] in
-            link?.invalidate()
-            link = nil
+            frames?.stop()
             window.contentView = nil
             window.close()
         }
-    }
-
-    @objc private func frame(_ link: CADisplayLink) {
-        opening.advance(by: link.targetTimestamp - (lastFrame ?? link.timestamp))
-        lastFrame = link.targetTimestamp
     }
 
     private final class StageWindow: NSWindow {
