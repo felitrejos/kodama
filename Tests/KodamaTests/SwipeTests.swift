@@ -65,6 +65,8 @@ struct SettingsWindowTests {
             #expect((1...10).allSatisfy { value(of: "Customize Speaker \($0)", in: window) == "Not connected" })
             try await press("Klipsch KD-400, connected", in: window)
             #expect(find("Klipsch KD-400, connected", in: window)?.isAccessibilitySelected?() == true)
+            let lit = model.knownSpeakers.filter { find("Customize \($0.name)", in: window)?.isAccessibilitySelected?() == true }
+            #expect(lit.map(\.name) == ["Klipsch KD-400"], "Only the row whose spirit is in the light")
             page(in: window)?.contentView.scroll(to: NSPoint(x: 0, y: 120))
             try await press("Customize Klipsch KD-400", in: window)
             try await wait { showsPage(window) }
@@ -193,9 +195,8 @@ struct SettingsWindowTests {
         }
     }
 
-    /// What scrolls up and down: the forest above the list scrolls sideways.
     private func page(in window: NSWindow) -> NSScrollView? {
-        views(NSScrollView.self, in: window).max { $0.documentView!.frame.height < $1.documentView!.frame.height }
+        views(NSScrollView.self, in: window).first
     }
 
     private func views<View: NSView>(_ type: View.Type, in window: NSWindow) -> [View] {

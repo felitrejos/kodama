@@ -154,9 +154,7 @@ struct SettingsView: View {
         withAnimation(motion) {
             dressed = nil
         } completion: {
-            withAnimation(reduceMotion ? nil : Design.animation) {
-                model.rooms.forget(speaker.id)
-            }
+            model.rooms.forget(speaker.id)
         }
     }
 
@@ -504,6 +502,7 @@ private struct SpeakersPane: View {
         }
         .accessibilityLabel("Customize \(speaker.name)")
         .accessibilityValue(speaker.isAway ? "Not connected" : note(on: speaker) ?? "")
+        .accessibilityAddTraits(isLit ? .isSelected : [])
     }
 
     private func note(on speaker: KnownSpeaker) -> String? {
