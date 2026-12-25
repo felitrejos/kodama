@@ -30,6 +30,15 @@ struct Snapshots {
             held.rooms.holdToLead(because: "These speakers couldn't start together.")
             try await shot("held-\(suffix)", held, scheme)
         }
+        for scheme in [ColorScheme.light, .dark] {
+            var settings = PreviewData.settings
+            settings.ticks = ["speakers"]
+            settings.showsMusicSpeakers = true
+            let model = KodamaModel(previewOutputs: [PreviewData.speakers, PreviewData.klipsch], apps: PreviewData.apps, settings: settings, defaultOutputID: PreviewData.speakers.id, music: PreviewData.music)
+            await model.music.look()
+            try await shot("airplay-\(scheme == .light ? "light" : "dark")", model, scheme)
+            try await shot("airplay-asleep-\(scheme == .light ? "light" : "dark")", model, scheme, keys: Array(repeating: .down, count: 4))
+        }
         let speakerProblem = PreviewData.model()
         speakerProblem.problems.show("Couldn't play here.", about: .speaker(uid: PreviewData.airPods.uid))
         try await shot("problem-speaker", speakerProblem, .light)
@@ -44,8 +53,10 @@ struct Snapshots {
         for scheme in [ColorScheme.light, .dark] {
             for pane in SettingsPane.allCases {
                 let model = PreviewData.model(kodamaOutputStatus: .installed, hiddenApps: ["Dia"])
+                model.store.settings.speakerNames["den"] = "Den Speaker"
+                let size = CGSize(width: SettingsView.size.width, height: pane == .speakers ? 690 : SettingsView.size.height)
                 let view = SettingsView(model: model, updates: NoUpdates(), playWelcome: {}, pane: pane).environment(\.appearsActive, true)
-                let window = GlassWindow(size: SettingsView.size, content: view)
+                let window = GlassWindow(size: size, content: view)
                 window.appearance = NSAppearance(named: scheme == .light ? .aqua : .darkAqua)
                 window.makeKeyAndOrderFront(nil)
                 try await Task.sleep(for: .milliseconds(700))

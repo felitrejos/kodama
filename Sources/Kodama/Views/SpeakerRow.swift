@@ -96,7 +96,7 @@ private struct SpeakerActions: ViewModifier {
     @ViewBuilder private var actions: some View {
         Button("Play Only Here", systemImage: "speaker.wave.2") {
             withAnimation(Design.animation(reducingMotion: reduceMotion)) {
-                model.rooms.playOnly(output)
+                model.playOnly(output)
             }
         }
         Divider()

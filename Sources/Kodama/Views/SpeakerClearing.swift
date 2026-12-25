@@ -2,6 +2,7 @@ import SwiftUI
 
 /// The speakers as spirits in their clearing: awake where you hear sound, asleep where you
 /// don't. Clicking one wakes it or sends it to sleep, and Option-click plays through it alone.
+/// The AirPlay speakers Apple Music can play to stand after them.
 struct SpeakerClearing: View {
     let model: KodamaModel
     @Binding var highlight: String?
@@ -21,7 +22,11 @@ struct SpeakerClearing: View {
     var body: some View {
         GeometryReader { geometry in
             let outputs = model.devices.listedOutputs
-            let row = SpiritRow(outputs.map(\.spirit), width: geometry.size.width - 2 * Self.inset, unit: Self.unit)
+            let musicSpeakers = model.music.speakers
+            let shapes = outputs.map(\.spirit) + musicSpeakers.map(\.spirit)
+            let names = outputs.map(\.name) + musicSpeakers.map(\.name)
+            let ids = outputs.map(SpeakerRow.id) + musicSpeakers.map(MusicSpeakerRow.id)
+            let row = SpiritRow(shapes, width: geometry.size.width - 2 * Self.inset, unit: Self.unit)
             ZStack(alignment: .topLeading) {
                 Color.clear
                 ForEach(Array(outputs.enumerated()), id: \.element.uid) { index, output in
@@ -34,17 +39,26 @@ struct SpeakerClearing: View {
                         .position(x: foot.x, y: foot.y - shape.ground * shape.side * row.unit / 2)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
-                if let index = outputs.firstIndex(where: { SpeakerRow.id($0) == highlight }) {
-                    let neighbours = outputs[max(index - 1, 0)...min(index + 1, outputs.count - 1)]
-                    let tallest = neighbours.map(\.spirit.height).max() ?? 0
+                ForEach(Array(musicSpeakers.enumerated()), id: \.element.id) { index, speaker in
+                    let shape = speaker.spirit
+                    let foot = CGPoint(x: Self.inset + row.centers[outputs.count + index], y: geometry.size.height - Self.floor)
+                    MusicSpirit(
+                        music: model.music, speaker: speaker, unit: row.unit,
+                        target: target(for: shape, foot: foot, unit: row.unit, others: outputs, row: row), highlight: $highlight)
+                        .position(x: foot.x, y: foot.y - shape.ground * shape.side * row.unit / 2)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+                if let index = ids.firstIndex(where: { $0 == highlight }) {
+                    let neighbours = shapes[max(index - 1, 0)...min(index + 1, shapes.count - 1)]
+                    let tallest = neighbours.map(\.height).max() ?? 0
                     NameTag(
-                        name: outputs[index].name, x: Self.inset + row.centers[index],
+                        name: names[index], x: Self.inset + row.centers[index],
                         bottom: geometry.size.height - Self.floor - tallest * row.unit - 6,
                         reserved: model.alignment.isOffered ? AlignButton.reservedSize : .zero)
                         .transition(.opacity)
                 }
             }
-            .animation(Design.animation(reducingMotion: reduceMotion), value: outputs)
+            .animation(Design.animation(reducingMotion: reduceMotion), value: ids)
             .animation(.easeOut(duration: 0.12), value: highlight)
         }
         .frame(height: Self.height)
@@ -136,7 +150,7 @@ private struct SpeakerSpirit: View {
     }
 
     private var isMusicPlaying: Bool {
-        model.mixer.apps.contains(where: \.isPlaying)
+        model.mixer.apps.contains(where: \.isPlaying) || model.music.playsOnMac
     }
 
     private var isActive: Bool {
@@ -171,7 +185,7 @@ private struct SpeakerSpirit: View {
     private func click() {
         withAnimation(Design.animation(reducingMotion: reduceMotion)) {
             if NSEvent.modifierFlags.contains(.option) {
-                model.rooms.playOnly(output)
+                model.playOnly(output)
             } else if isActive, !model.rooms.canUntick(output.uid) {
                 // The last one awake stays awake, but still feels the knock.
                 knock()
@@ -184,7 +198,7 @@ private struct SpeakerSpirit: View {
 
 /// Rocks its content on its foot while music plays. The angle comes from the clock, so every
 /// spirit playing rocks in step with the others, or `lag` turns behind.
-private struct Sway<Content: View>: View {
+struct Sway<Content: View>: View {
     let isMoving: Bool
     let lag: Double
     @ViewBuilder let content: Content

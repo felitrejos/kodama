@@ -72,6 +72,10 @@ struct MenuContent: View {
                         SpeakerRow(model: model, output: output, highlight: $highlight)
                             .transition(.opacity)
                     }
+                    ForEach(model.music.speakers.filter { $0.isSelected || $0.id == model.music.stubborn }) { speaker in
+                        MusicSpeakerRow(music: model.music, speaker: speaker, highlight: $highlight)
+                            .transition(.opacity)
+                    }
                     ForEach(model.rooms.awaySpeakers) { speaker in
                         AwaySpeakerRow(model: model, speaker: speaker, highlight: $highlight)
                     }
@@ -211,6 +215,15 @@ struct MenuContent: View {
                 }
             } adjust: { step in
                 model.rooms.changeVolume(of: output, by: Float(step))
+            }
+        }
+        choices += model.music.speakers.map { speaker in
+            KeyChoice(id: MusicSpeakerRow.id(speaker)) {
+                withAnimation(Design.animation(reducingMotion: reduceMotion)) {
+                    model.music.toggle(speaker)
+                }
+            } adjust: { step in
+                model.music.changeVolume(of: speaker, by: step)
             }
         }
         if model.alignment.isOffered {

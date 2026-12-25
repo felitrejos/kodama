@@ -2,6 +2,17 @@
 
 What changed in each version of Kodama.
 
+## Unreleased
+
+- Apple Music's AirPlay speakers, like a HomePod, can stand in the clearing too. Wake one and
+  Music plays there along with your Mac, kept in step by macOS. Turn it on in Settings, under
+  Speakers.
+- Settings lists every speaker you've used. Hide one from the menu, or forget one you no longer
+  have.
+- Kodama always remembers who played with each set of speakers, so that setting is gone.
+- An AirPlay speaker picked in Control Center no longer leaves a sleeping spirit behind each
+  time it disconnects.
+
 ## 1.0.0, 24 December 2026
 
 Kodo is now Kodama, with a new icon, a new panel and a welcome you play yourself.

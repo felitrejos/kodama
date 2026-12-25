@@ -92,13 +92,6 @@ struct SetupsTests {
         #expect(back.problems.problem(about: .align) == nil)
     }
 
-    @Test func turningMemoryOnStartsWithTheSetupYouAreIn() {
-        let store = newStore(ticks: ["klipsch"])
-        store.settings.remembersSetups = false
-        model([speakers, klipsch], store).rooms.setRemembersSetups(true)
-        #expect(store.settings.setups.map(\.ticks) == [["klipsch"]])
-    }
-
     @Test func pickingKodamaBringsBackTheSetupThatReturned() {
         let store = newStore(ticks: ["speakers", "klipsch"])
         model([speakers, klipsch], store).rooms.outputsWillChange(now: later)
@@ -155,15 +148,6 @@ struct SetupsTests {
         #expect(store.settings.ticks == ["airpods"])
     }
 
-    @Test func turnedOffTheTicksStayPut() {
-        let store = newStore(ticks: ["speakers"])
-        model([speakers, klipsch], store).rooms.playOnly(klipsch)
-        model([speakers], store).rooms.playOnly(speakers)
-        store.settings.remembersSetups = false
-        model([speakers, klipsch], store).rooms.followSetup()
-        #expect(store.settings.ticks == ["speakers"])
-    }
-
     @Test func launchingInAnotherSetupBringsItBack() {
         let store = newStore(ticks: ["klipsch"])
         model([speakers, klipsch], store).rooms.playOnly(klipsch)
@@ -190,9 +174,89 @@ struct SetupsTests {
         var settings = KodamaSettings()
         settings.ticks = ["speakers"]
         settings.setups = [Setup(connected: ["speakers"], ticks: ["speakers"], volumes: ["speakers": 0.4])]
-        settings.remembersSetups = false
         #expect(try JSONDecoder().decode(KodamaSettings.self, from: JSONEncoder().encode(settings)) == settings)
         let older = try JSONDecoder().decode(KodamaSettings.self, from: Data(#"{"ticks":["speakers"]}"#.utf8))
-        #expect(older.remembersSetups && older.listensForSync && older.setups.isEmpty)
+        #expect(older.listensForSync && older.setups.isEmpty)
+    }
+
+    /// macOS gives an AirPlay speaker another ID each time you pick it in Control Center.
+    @Test func anAirPlayConnectionThatEndedIsForgotten() throws {
+        let store = newStore(ticks: ["speakers"])
+        // Picked on its own, along with the Mac, and only looked at.
+        for connection in 1...3 {
+            let airPlay = AudioDevice(id: 20, uid: "airplay-\(connection)", name: "AirPlay", transport: .airPlay, outputChannels: 2, inputChannels: 0)
+            let connected = model([speakers, airPlay], store, playing: airPlay)
+            connected.rooms.followSetup()
+            if connection < 3 {
+                connected.rooms.playOnly(airPlay)
+            }
+            if connection == 2 {
+                connected.rooms.toggle(speakers)
+            }
+            connected.rooms.outputsWillChange(now: later)
+
+            let ended = model([speakers], store, playing: speakers)
+            ended.rooms.followSetup()
+            ended.rooms.followOutputs(arrivals: [])
+            #expect(ended.rooms.activeOutputs == [speakers])
+            #expect(ended.rooms.absentSpeakers.isEmpty && ended.rooms.awaySpeakers.isEmpty)
+        }
+        #expect(!store.settings.setups.contains { $0.connected != ["speakers"] })
+    }
+
+    @Test func launchForgetsAirPlayConnectionsLeftFromBefore() {
+        var settings = KodamaSettings()
+        settings.ticks = ["old"]
+        settings.lastTogether = ["older", "speakers"]
+        settings.speakerNames = ["old": "AirPlay", "older": "AirPlay", "klipsch": "Klipsch KD-400"]
+        settings.setups = [Setup(connected: ["speakers", "klipsch"], ticks: ["klipsch"], volumes: [:])]
+        let model = KodamaModel(previewOutputs: [speakers], apps: [], settings: settings, defaultOutputID: speakers.id)
+        model.rooms.startUp()
+        #expect(model.rooms.activeOutputs == [speakers])
+        #expect(model.rooms.absentSpeakers.map(\.name) == ["Klipsch KD-400"])
+    }
+
+    @Test func forgettingASpeakerDropsWhatKodamaKeptAboutIt() {
+        var settings = PreviewData.settings
+        settings.speakerNames = ["klipsch": "Klipsch KD-400"]
+        settings.appRoutes = ["Music": "klipsch", "Zoom": "airpods"]
+        settings.setups = [
+            Setup(connected: ["speakers", "klipsch"], ticks: ["speakers", "klipsch"], volumes: [:]),
+            Setup(connected: ["speakers", "airpods"], ticks: ["airpods", "klipsch"], volumes: [:]),
+        ]
+        let store = SettingsStore(preview: settings)
+        model([speakers, klipsch], store).rooms.forget("klipsch")
+        #expect(store.settings == settings, "One that's connected stays")
+
+        let away = model([speakers], store, playing: speakers)
+        away.rooms.forget("klipsch")
+        #expect(away.rooms.absentSpeakers.isEmpty)
+        #expect(away.rooms.activeOutputs == [speakers])
+        #expect(store.settings.alignments.isEmpty)
+        #expect(store.settings.appRoutes == ["Zoom": "airpods"])
+        #expect(!store.settings.setups.contains { $0.connected.contains("klipsch") })
+        #expect(store.settings.setups.contains { $0.ticks == ["airpods"] })
+        let back = model([speakers, airPods], store)
+        back.rooms.followSetup()
+        #expect(back.rooms.playingSet == ["airpods"], "Another setup doesn't bring it back")
+    }
+
+    @Test func aHiddenSpeakerThatLeftCanBeForgotten() {
+        let store = newStore(ticks: ["speakers"])
+        store.settings.speakerNames = ["klipsch": "Klipsch KD-400"]
+        store.settings.hiddenOutputs = ["klipsch"]
+        let model = model([speakers], store, playing: speakers)
+        #expect(model.rooms.absentSpeakers.map(\.uid) == ["klipsch"])
+        model.rooms.forget("klipsch")
+        #expect(model.rooms.absentSpeakers.isEmpty && store.settings.hiddenOutputs.isEmpty)
+    }
+
+    @Test func forgettingTheOnlyTickedSpeakerPlaysWhereTheMacDoes() {
+        var settings = KodamaSettings()
+        settings.ticks = ["klipsch"]
+        settings.speakerNames = ["klipsch": "Klipsch KD-400"]
+        let model = KodamaModel(previewOutputs: [speakers, airPods], apps: [], settings: settings, defaultOutputID: airPods.id)
+        model.rooms.forget("klipsch")
+        #expect(model.rooms.activeOutputs == [airPods])
     }
 }

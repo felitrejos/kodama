@@ -45,6 +45,10 @@ spirit in a clearing: awake if it's playing, asleep if it isn't.
   wait at the end of the list.
 - **A volume for your monitor**, even on HDMI or DisplayPort, where macOS has
   none.
+- **Apple Music on your AirPlay speakers.** Turn it on in Settings, and your
+  HomePods and TVs stand in the clearing while Music is open. Wake one and Music
+  plays there too, kept in step by macOS itself. When several speakers play
+  through your Mac, its side can come a little later than the HomePod.
 - **Works with the Sound menu.** Pick a speaker there and Kodama plays it alone.
   Add Kodama to the list, and picking it brings back the speakers you last
   played together.
@@ -93,6 +97,12 @@ Align. While one is muted, it doesn't listen either.
 **Why do my key clicks or a game sound late?** Speakers playing together wait for the
 slowest one. Send that app to your Mac's own speakers under Apps, and it plays there
 right away.
+
+**Why do AirPlay speakers only play Apple Music?** Music sends to them itself and lets
+Kodama choose which. macOS gives other apps no way to do that, so they use their own
+AirPlay button. Kodama asks for permission to control Music the first time it looks
+for them. While Music plays over AirPlay, its volume under Apps doesn't apply; use the
+volume beside each speaker.
 
 **Does it add delay?** Speakers playing together wait for the slowest one,
 usually a Bluetooth speaker at about a quarter of a second. That's fine for

@@ -20,6 +20,14 @@ struct SettingsTests {
         #expect(settings.kodamaMutes == ["tv"])
     }
 
+    @Test func setupsYouHadTurnedOffDontComeBack() throws {
+        let setups = #"[{"connected":["speakers"],"ticks":["speakers"],"volumes":{}}]"#
+        let off = try JSONDecoder().decode(KodamaSettings.self, from: Data(#"{"setups":\#(setups),"remembersSetups":false}"#.utf8))
+        #expect(off.setups.isEmpty)
+        let on = try JSONDecoder().decode(KodamaSettings.self, from: Data(#"{"setups":\#(setups),"remembersSetups":true}"#.utf8))
+        #expect(on.setups.count == 1)
+    }
+
     @Test func aSavedNudgeCarriesOverAsACorrection() throws {
         let saved = #"{"groups":[{"name":"Desk","outputs":["klipsch","speakers"],"trims":{"klipsch":0.002},"drifts":{"klipsch":0.002,"speakers":0.001}}]}"#
         let settings = try JSONDecoder().decode(KodamaSettings.self, from: Data(saved.utf8))
@@ -126,15 +134,5 @@ struct SettingsTests {
         let saved = KodamaSettings.load(from: defaults)
         #expect(saved.skippedDriverVersion == "2")
         #expect(saved.ticks == ["klipsch"])
-    }
-
-    @Test func savingNowWritesAtOnce() throws {
-        let suiteName = "KodamaTests.savingNowWritesAtOnce"
-        let defaults = try #require(UserDefaults(suiteName: suiteName))
-        defer { defaults.removePersistentDomain(forName: suiteName) }
-        let store = SettingsStore(defaults: defaults)
-        store.settings.skippedDriverVersion = "2"
-        store.saveNow()
-        #expect(KodamaSettings.load(from: defaults).skippedDriverVersion == "2")
     }
 }

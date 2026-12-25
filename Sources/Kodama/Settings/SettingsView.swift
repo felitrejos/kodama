@@ -155,16 +155,6 @@ private struct GeneralPane: View {
     let playWelcome: () -> Void
 
     var body: some View {
-        SettingCard {
-            LoginItem()
-            if model.soundMenu.status != .unavailable {
-                SoundMenuItem(soundMenu: model.soundMenu)
-            }
-            SettingRow(title: "Welcome") {
-                Button("Play again", action: playWelcome)
-                    .accessibilityLabel("Play the welcome again")
-            }
-        }
         SettingSection(title: "Menu Bar Icon") {
             SettingCard {
                 HStack(spacing: 11) {
@@ -174,6 +164,16 @@ private struct GeneralPane: View {
                 .padding(.horizontal, 11.5)
                 .padding(.top, 12)
                 .padding(.bottom, 10)
+            }
+        }
+        SettingCard {
+            LoginItem()
+            if model.soundMenu.status != .unavailable {
+                SoundMenuItem(soundMenu: model.soundMenu)
+            }
+            SettingRow(title: "Welcome") {
+                Button("Play again", action: playWelcome)
+                    .accessibilityLabel("Play the welcome again")
             }
         }
     }
@@ -284,30 +284,61 @@ private struct MenuBarIconChoice: View {
 private struct SpeakersPane: View {
     let model: KodamaModel
 
+    @Environment(\.openURL) private var openURL
+
     var body: some View {
         SpeakerGathering(model: model)
-        SettingCard {
-            SettingRow(title: "Remember speakers for each setup") {
-                SettingSwitch(title: "Remember speakers for each setup", isOn: Binding(
-                    get: { model.store.settings.remembersSetups },
-                    set: { model.rooms.setRemembersSetups($0) }))
-            }
-            SettingRow(title: "Listen to keep them in sync") {
-                SettingSwitch(title: "Listen to keep them in sync", isOn: Binding(
-                    get: { model.store.settings.listensForSync },
-                    set: { model.store.settings.listensForSync = $0 }))
-            }
-        }
-        SettingSection(title: "Shown in the Menu") {
+        SettingSection(title: "Your Speakers") {
             SettingCard {
                 ForEach(model.devices.outputs) { output in
-                    SettingRow(title: output.name) {
-                        SettingSwitch(title: output.name, isOn: Binding(
-                            get: { model.devices.listedOutputs.contains(output) },
-                            set: { $0 ? model.rooms.show(output) : model.rooms.hide(output) }))
+                    speaker(output)
+                }
+                ForEach(model.rooms.absentSpeakers) { speaker in
+                    ListedRow(name: speaker.name, detail: "Not connected") {
+                        SpeakerGlyph(symbol: AudioDevice.symbolName(named: speaker.name))
+                    } trailing: {
+                        RowButton(symbol: "xmark", help: "Forget this speaker") {
+                            withAnimation(Design.animation) {
+                                model.rooms.forget(speaker.uid)
+                            }
+                        }
+                        .accessibilityLabel("Forget \(speaker.name)")
                     }
                 }
             }
+        }
+        SettingCard {
+            SettingRow(title: "Use the microphone to stay in sync") {
+                SettingSwitch(title: "Use the microphone to stay in sync", isOn: Binding(
+                    get: { model.store.settings.listensForSync },
+                    set: { model.store.settings.listensForSync = $0 }))
+            }
+            SettingRow(title: "Show Apple Music's AirPlay speakers", help: model.music.isDenied ? "Let Kodama control Music in Privacy & Security." : nil) {
+                if model.music.isDenied {
+                    Button("Open") {
+                        openURL(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation")!)
+                    }
+                    .accessibilityLabel("Open Privacy & Security")
+                }
+                SettingSwitch(title: "Show Apple Music's AirPlay speakers", isOn: Binding(
+                    get: { model.music.isOn },
+                    set: { model.music.setOn($0) }))
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            Task { await model.music.look() }
+        }
+    }
+
+    private func speaker(_ output: AudioDevice) -> some View {
+        let isShown = model.devices.listedOutputs.contains(output)
+        let isPlaying = model.rooms.activeOutputs.contains(output) && !model.rooms.isWaiting(output)
+        return ListedRow(name: output.name, detail: isPlaying ? "Playing" : nil, isDimmed: !isShown) {
+            SpeakerGlyph(symbol: output.symbolName)
+        } trailing: {
+            EyeButton(name: output.name, isShown: Binding(
+                get: { isShown },
+                set: { $0 ? model.rooms.show(output) : model.rooms.hide(output) }))
         }
     }
 }
@@ -344,15 +375,14 @@ private struct AppsPane: View {
             SettingSection(title: "Shown in the Menu") {
                 SettingCard {
                     ForEach(items) { item in
-                        HStack(spacing: 8) {
+                        ListedRow(name: item.name, isDimmed: item.app == nil) {
                             Image(nsImage: item.icon)
                                 .resizable()
                                 .interpolation(.high)
                                 .frame(width: 24, height: 24)
                                 .accessibilityHidden(true)
-                            Text(item.name)
-                            Spacer(minLength: 16)
-                            SettingSwitch(title: item.name, isOn: Binding(get: { item.app != nil }, set: { isOn in
+                        } trailing: {
+                            EyeButton(name: item.name, isShown: Binding(get: { item.app != nil }, set: { isOn in
                                 if isOn {
                                     model.mixer.show(appID: item.id)
                                 } else if let app = item.app {
@@ -360,8 +390,6 @@ private struct AppsPane: View {
                                 }
                             }))
                         }
-                        .padding(.horizontal, 12)
-                        .frame(height: 41)
                     }
                 }
             }
