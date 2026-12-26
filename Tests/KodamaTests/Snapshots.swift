@@ -6,7 +6,7 @@ import Testing
 
 /// Pictures of the panel, Settings, the update window and the opening for a person to look at,
 /// written to the folder in `SNAPSHOTS` (`TEST_RUNNER_SNAPSHOTS` through xcodebuild). Nothing
-/// is compared. `menu-sync-*` and `apps-*` are the README's, in `assets/screenshots`.
+/// is compared. `readme-*` are the README's, over the wallpaper in `WALLPAPER`.
 @MainActor
 @Suite(.enabled(if: ProcessInfo.processInfo.environment["SNAPSHOTS"] != nil))
 struct Snapshots {
@@ -264,6 +264,76 @@ struct Snapshots {
                 try capture(window, as: "dancing-\(name)-\(frame)")
             }
             window.close()
+        }
+    }
+
+    /// The panel open on a desktop, at its speakers and at its apps.
+    @Test func readme() async throws {
+        let wallpaper = try #require(ProcessInfo.processInfo.environment["WALLPAPER"].flatMap(NSImage.init(contentsOfFile:)))
+        var settings = PreviewData.settings
+        settings.showsMusicSpeakers = true
+        settings.looks = ["klipsch": Look(name: "Living Room", wood: .walnut, rope: .gold), "airpods": Look(wood: .birch, rope: .moss, hat: .sprout)]
+        let colors = [AlbumColor(hue: 0.95, saturation: 0.6, brightness: 0.98), AlbumColor(hue: 0.52, saturation: 0.6, brightness: 0.98), AlbumColor(hue: 0.12, saturation: 0.7, brightness: 0.98)]
+        let model = KodamaModel(
+            previewOutputs: [PreviewData.speakers, PreviewData.klipsch, PreviewData.airPods], apps: PreviewData.apps, settings: settings, defaultOutputID: PreviewData.speakers.id,
+            music: PreviewData.music, songs: SongRemote(ask: { $0 == .music ? "song" : nil }, colors: { _ in colors }))
+        model.rooms.startUp()
+        await model.music.look()
+        await model.nowPlaying.look(at: [.music])
+        model.beats.dance(to: Beat(period: 0.5, time: ProcessInfo.processInfo.systemUptime, energy: 0.9), at: .now)
+        let window = Panel()
+        window.setContentSize(CGSize(width: 560, height: 430))
+        window.contentView = NSHostingView(rootView: Desktop(wallpaper: wallpaper) { MenuContent(model: model).environment(\.forestTime, Self.noon) })
+        window.orderFrontRegardless()
+        window.makeKey()
+        defer { window.close() }
+        try await Task.sleep(for: .seconds(2.5))
+        for frame in 10..<26 {
+            try await Task.sleep(for: .milliseconds(90))
+            try capture(window, as: "readme-speakers-\(frame)")
+        }
+        for _ in 0..<12 {
+            try window.press(.down)
+        }
+        try window.press(.return)
+        try await Task.sleep(for: .milliseconds(900))
+        try capture(window, as: "readme-apps")
+    }
+
+    private struct Desktop<Content: View>: View {
+        let wallpaper: NSImage
+        @ViewBuilder let content: Content
+
+        var body: some View {
+            VStack(alignment: .leading, spacing: Design.tileSpacing) {
+                HStack(spacing: 20) {
+                    Image("kodama", bundle: #bundle)
+                        .font(.system(size: 14.5))
+                        .imageScale(.large)
+                        .frame(width: 34, height: 24)
+                        .background(.white.opacity(0.22), in: .capsule)
+                    Spacer()
+                    Image(systemName: "battery.75percent")
+                    Image(systemName: "wifi")
+                    Image(systemName: "switch.2")
+                    Text("Sat 26 Dec  9:41")
+                }
+                .font(.system(size: 13.5, weight: .medium))
+                .foregroundStyle(.white)
+                .padding(.trailing, 6)
+                .frame(height: 33)
+                content
+                    .fixedSize(horizontal: false, vertical: true)
+                    .shadow(color: .black.opacity(0.18), radius: 12, y: 6)
+            }
+            .frame(width: Design.menuWidth)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+            .padding(.trailing, 14)
+            .background {
+                Image(nsImage: wallpaper).resizable().scaledToFill()
+            }
+            .clipped()
+            .environment(\.colorScheme, .dark)
         }
     }
 
