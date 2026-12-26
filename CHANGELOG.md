@@ -2,7 +2,7 @@
 
 What changed in each version of Kodama.
 
-## Unreleased
+## 1.1.0, 26 December 2026
 
 - A speaker that connected since you last looked makes an entrance: its spirit peeks in upside
   down from the top of the forest, then drops into its place.
