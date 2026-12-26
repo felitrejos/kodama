@@ -58,7 +58,7 @@ struct OpeningView: View {
         return Spirit(shape: actor.shape, unit: unit, pose: pose, height: away.isFlying ? 100 : actor.height)
             .scaleEffect(x: 1 + actor.squash.value * 0.7, y: 1 - actor.squash.value, anchor: .bottom)
             .rotationEffect(.radians(actor.lean.value * 0.12), anchor: .bottom)
-            .rotationEffect(.radians(actor.roll), anchor: UnitPoint(x: 0.5, y: 1 - actor.shape.height / (2 * actor.shape.ground * actor.shape.side)))
+            .rotationEffect(.radians(actor.roll), anchor: actor.shape.middle)
             .offset(y: -actor.height * unit)
             .scaleEffect(scale * away.scale, anchor: .bottom)
             // The mist lies between you and what's far.

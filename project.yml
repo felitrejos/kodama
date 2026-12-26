@@ -2,7 +2,7 @@
 name: Kodama
 options:
   deploymentTarget:
-    macOS: "27.0"
+    macOS: "26.0"
 settings:
   base:
     SWIFT_VERSION: "6.0"
@@ -10,12 +10,12 @@ settings:
     GCC_TREAT_WARNINGS_AS_ERRORS: YES
     CODE_SIGN_IDENTITY: "-"
     CODE_SIGN_STYLE: Manual
-    MARKETING_VERSION: "1.0.0"
+    MARKETING_VERSION: "1.1.0"
     CURRENT_PROJECT_VERSION: $(MARKETING_VERSION)
 packages:
-  Sparkle:
-    url: https://github.com/sparkle-project/Sparkle
-    exactVersion: 2.11.1
+  Sprue:
+    url: https://github.com/felitrejos/sprue
+    exactVersion: 0.2.0
 targets:
   Kodama:
     type: application
@@ -31,7 +31,8 @@ targets:
         type: group
         buildPhase: resources
     dependencies:
-      - package: Sparkle
+      - package: Sprue
+        products: [Sprue, SprueUpdates]
       - target: KodamaCore
       - target: KodamaDriver
         copy:
@@ -49,6 +50,10 @@ targets:
     type: library.static
     platform: macOS
     sources: [Sources/KodamaCore]
+    settings:
+      configs:
+        # Lining music up takes a minute of tests without it.
+        Debug: {SWIFT_OPTIMIZATION_LEVEL: -O}
   KodamaDriver:
     type: bundle
     platform: macOS
@@ -77,18 +82,22 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.felipetrejos.kodo.coretests
         GENERATE_INFOPLIST_FILE: YES
+      configs:
+        Debug: {SWIFT_OPTIMIZATION_LEVEL: -O}
   KodamaTests:
     type: bundle.unit-test
     platform: macOS
     sources:
       - path: Tests/KodamaTests
       - path: Sources/Kodama
-        excludes: [KodamaApp.swift, Settings/Updater.swift]
+        excludes: [KodamaApp.swift]
       - path: Resources/Symbols.xcassets
       - path: Resources/Art
         type: group
         buildPhase: resources
     dependencies:
+      - package: Sprue
+        product: Sprue
       - target: KodamaCore
     settings:
       base:

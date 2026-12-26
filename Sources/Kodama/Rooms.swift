@@ -9,10 +9,12 @@ private struct Hold {
     let reason: String
 }
 
-/// A speaker you ticked that isn't connected, by the name Kodama last saw it under.
+/// A speaker you ticked that isn't connected.
 struct AwaySpeaker: Identifiable, Equatable {
     let uid: String
     let name: String
+    /// What macOS called it when Kodama last saw it.
+    let macName: String
 
     var id: String {
         uid
@@ -56,6 +58,7 @@ final class Rooms {
     /// - Parameter soundRestarted: Kodama just restarted Core Audio, so the Mac's output is
     ///   where macOS went meanwhile rather than your pick.
     func startUp(soundRestarted: Bool = false) {
+        dropEndedAirPlay()
         if followSetup() {
             return
         }
@@ -135,19 +138,17 @@ final class Rooms {
 
     /// The speakers you ticked that aren't connected, except those you hid.
     var awaySpeakers: [AwaySpeaker] {
-        away(store.settings.ticks)
+        named(store.settings.ticks.subtracting(store.settings.hiddenOutputs))
     }
 
-    /// Every speaker Kodama knows from a setup or a tick that isn't connected, except those
-    /// you hid.
+    /// Every speaker Kodama knows from a setup or a tick that isn't connected.
     var absentSpeakers: [AwaySpeaker] {
-        away(Set(store.settings.speakerNames.keys))
+        named(Set(store.settings.speakerNames.keys))
     }
 
-    private func away(_ uids: Set<String>) -> [AwaySpeaker] {
-        let settings = store.settings
-        return uids.subtracting(connected).subtracting(settings.hiddenOutputs)
-            .compactMap { uid in settings.speakerNames[uid].map { AwaySpeaker(uid: uid, name: $0) } }
+    private func named(_ uids: Set<String>) -> [AwaySpeaker] {
+        uids.subtracting(connected)
+            .compactMap { uid in store.settings.speakerNames[uid].map { AwaySpeaker(uid: uid, name: store.settings.name(of: uid, onMac: $0), macName: $0) } }
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
@@ -330,6 +331,55 @@ final class Rooms {
         followTicks()
     }
 
+    /// Forgets a speaker that isn't connected: its place in every setup, its alignments and
+    /// the apps sent to it. It starts over if it ever comes back.
+    func forget(_ uid: String) {
+        guard !connected.contains(uid) else {
+            return
+        }
+        drop([uid])
+        tickSomething()
+        followTicks()
+    }
+
+    private func drop(_ uids: Set<String>) {
+        guard !uids.isEmpty else {
+            return
+        }
+        var settings = store.settings
+        settings.ticks.subtract(uids)
+        settings.lastTogether.subtract(uids)
+        settings.setups = settings.setups.compactMap { setup in
+            let ticks = setup.ticks.subtracting(uids)
+            guard setup.connected.isDisjoint(with: uids), !ticks.isEmpty else {
+                return nil
+            }
+            return Setup(connected: setup.connected, ticks: ticks, volumes: setup.volumes)
+        }
+        settings.alignments.removeAll { !$0.speakers.isDisjoint(with: uids) }
+        settings.appRoutes = settings.appRoutes.filter { !uids.contains($0.value) }
+        settings.kodamaVolumes = settings.kodamaVolumes.filter { !uids.contains($0.key) }
+        settings.kodamaMutes.subtract(uids)
+        settings.hiddenOutputs.subtract(uids)
+        settings.speakerNames = settings.speakerNames.filter { !uids.contains($0.key) }
+        settings.looks = settings.looks.filter { !uids.contains($0.key) }
+        store.settings = settings
+    }
+
+    /// With no tick left, ticks where the Mac plays.
+    private func tickSomething() {
+        let current = devices.listedOutputs.first { $0.id == devices.defaultOutputID }
+        if store.settings.ticks.isEmpty, let output = current ?? fallbackOutput {
+            store.settings.ticks = [output.uid]
+        }
+    }
+
+    /// macOS calls every AirPlay speaker you pick in Control Center "AirPlay" and gives it a
+    /// new UID each time, so one that left never comes back.
+    private func dropEndedAirPlay() {
+        drop(Set(store.settings.speakerNames.filter { $0.value == "AirPlay" }.keys).subtracting(connected))
+    }
+
     // MARK: - Setups
 
     /// How long the same speakers have to stay connected to count as a setup rather than
@@ -341,15 +391,10 @@ final class Rooms {
         Set(devices.outputs.map(\.uid))
     }
 
-    /// Turned on, Kodama starts with the setup you're in.
-    func setRemembersSetups(_ remembers: Bool) {
-        store.settings.remembersSetups = remembers
-        rememberSetup()
-    }
-
     /// Keeps who plays now, and how loud, for when the same speakers are connected again.
     func rememberSetup() {
-        guard store.settings.remembersSetups, !store.settings.ticks.isEmpty, !connected.isEmpty else {
+        guard !store.settings.ticks.isEmpty, !connected.isEmpty,
+            !devices.outputs.contains(where: { $0.transport == .airPlay }) else {
             return
         }
         let volumes = activeOutputs.compactMap { output in devices.volume(of: output).map { (output.uid, $0) } }
@@ -379,7 +424,7 @@ final class Rooms {
         connectedSince = .now
         store.settings.lastConnected = connected
         broughtSetupBack = false
-        guard store.settings.remembersSetups, let setup = store.settings.setups.last(where: { $0.connected == connected }) else {
+        guard let setup = store.settings.setups.last(where: { $0.connected == connected }) else {
             return false
         }
         problems.clear()
@@ -440,6 +485,8 @@ final class Rooms {
     /// again, speakers that couldn't start together try again once they change, and the Mac
     /// leaves Kodama's output once no ticked speaker is left to play.
     func followOutputs(arrivals: [AudioDevice]) {
+        dropEndedAirPlay()
+        tickSomething()
         rememberNames()
         let holdEnded = endLapsedHold()
         if holdEnded || arrivals.contains(where: isTicked) || playsToKodamaOutput {
@@ -694,7 +741,7 @@ final class Rooms {
         } catch where devices.listedOutputs.contains(output) {
             problems.show("Couldn't play here.", about: .speaker(uid: output.uid))
         } catch {
-            problems.show("Couldn't switch to \(output.name).", about: .general)
+            problems.show("Couldn't switch to \(store.settings.name(of: output)).", about: .general)
         }
     }
 }

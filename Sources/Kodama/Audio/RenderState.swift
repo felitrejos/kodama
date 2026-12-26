@@ -134,6 +134,12 @@ final class RenderState: @unchecked Sendable {
         gains[group] = gain
     }
 
+    /// Begins at the volumes set so far instead of fading over to them. Before the first cycle.
+    func startAtTargets() {
+        playedGains.update(from: gains, count: groupCount)
+        playedDelays.update(from: delays, count: groupCount)
+    }
+
     func setKnockWait(frames: Int, forGroup group: Int) {
         knockWaits[group] = frames
     }

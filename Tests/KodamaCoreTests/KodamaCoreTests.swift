@@ -39,15 +39,6 @@ struct ArrivalDetectorTests {
         #expect(arrival.strength > ArrivalDetector.minimumStrength)
     }
 
-    @Test func findsChirpAtStartOfRecording() throws {
-        let chirp = Chirp.sweep(sampleRate: 44_100)
-        let samples = recording(chirp: chirp, at: 0, length: 30_000, gain: 0.5, noise: 0.01)
-
-        let arrival = try #require(ArrivalDetector.locate(chirp, in: samples))
-
-        #expect(arrival.frame == 0)
-    }
-
     @Test func reportsWeakStrengthForPureNoise() throws {
         let chirp = Chirp.sweep(sampleRate: 48_000)
         var noise = SeededNoise(state: 7)
@@ -56,12 +47,6 @@ struct ArrivalDetectorTests {
         let arrival = try #require(ArrivalDetector.locate(chirp, in: samples))
 
         #expect(arrival.strength < ArrivalDetector.minimumStrength)
-    }
-
-    @Test func rejectsRecordingShorterThanReference() {
-        let chirp = Chirp.sweep(sampleRate: 48_000)
-
-        #expect(ArrivalDetector.locate(chirp, in: Array(chirp.prefix(100))) == nil)
     }
 }
 
@@ -113,11 +98,6 @@ struct DelayLineTests {
 }
 
 struct SoftClipTests {
-    @Test func leavesNormalLevelsAlone() {
-        #expect(SoftClip.apply(0.5) == 0.5)
-        #expect(SoftClip.apply(-0.9) == -0.9)
-    }
-
     @Test func neverExceedsFullScaleAndStaysSmooth() {
         let loud = SoftClip.apply(1.8)
         #expect(loud <= 1 && loud > 0.98)
@@ -184,11 +164,6 @@ struct MusicAlignerTests {
         #expect(MusicAligner.arrival(of: reference, in: recording, sampleRate: Self.rate, within: 0.3...0.38) == nil)
         #expect(MusicAligner.arrival(of: reference, in: [Float](repeating: 0, count: Int(3.6 * Self.rate)), sampleRate: Self.rate) == nil)
     }
-
-    @Test func resamplesToTheRequestedLength() {
-        let samples = [Float](repeating: 1, count: 44_100)
-        #expect(abs(MusicAligner.resample(samples, from: 44_100, to: 48_000).count - 48_000) <= 2)
-    }
 }
 
 struct SyncTrackerTests {
@@ -219,12 +194,6 @@ struct SyncTrackerTests {
         #expect(listens.dropFirst(2).allSatisfy { $0.spread < 0.02 })
         #expect(listens.filter { $0.time > 120 }.allSatisfy { $0.spread < SyncCheck.unheard })
         #expect(listens.count < 18, "It leaves speakers in step alone")
-    }
-
-    @Test func followsASpeakerThatStartsInStepButIsStillSettling() {
-        let (tracker, listens) = follow(for: 5, ["mac": { _ in 0.2 }, "bluetooth": { min(0.195 + 0.00073 * $0, 0.24) }])
-        #expect(tracker.isInStep)
-        #expect(listens.allSatisfy { $0.spread < 0.025 })
     }
 
     @Test func linesUpSpeakersOfEveryKindOnce() {

@@ -31,8 +31,12 @@ final class MenuBarController: NSObject {
         }])
         button.target = self
         button.action = #selector(clicked)
-        item.expandedInterfaceDelegate = self
-        button.sendAction(on: .rightMouseUp)
+        if #available(macOS 27, *) {
+            item.expandedInterfaceDelegate = self
+            button.sendAction(on: .rightMouseUp)
+        } else {
+            button.sendAction(on: [.leftMouseUp, .rightMouseUp])
+        }
         panel.closes = { [weak self] in self?.close() }
         icon.place(in: button)
         Task { [icon] in
@@ -89,7 +93,9 @@ final class MenuBarController: NSObject {
 
     private func open() {
         guard !isTaken(), let icon = item.button?.window, let screen = icon.screen else {
-            item.expandedInterfaceSession?.cancel()
+            if #available(macOS 27, *) {
+                item.expandedInterfaceSession?.cancel()
+            }
             return
         }
         model.setMenuOpen(true)
@@ -104,6 +110,12 @@ final class MenuBarController: NSObject {
         panel.makeKeyAndOrderFront(nil)
         NSAnimationContext.animate(.easeOut(duration: 0.18)) {
             panel.fade(to: 1)
+        }
+        if #unavailable(macOS 27) {
+            // The click that opened it clears the highlight as it ends.
+            Task {
+                item.button?.highlight(self.host != nil)
+            }
         }
         watchForLeaving()
     }
@@ -148,14 +160,20 @@ final class MenuBarController: NSObject {
 
     /// A click on the icon toggles the panel itself, so the click monitor leaves it alone.
     private var iconTakesClick: Bool {
-        item.button?.window?.frame.contains(NSEvent.mouseLocation) == true && item.expandedInterfaceSession == nil
+        guard item.button?.window?.frame.contains(NSEvent.mouseLocation) == true else {
+            return false
+        }
+        if #available(macOS 27, *) {
+            return item.expandedInterfaceSession == nil
+        }
+        return true
     }
 
     private func close() {
         guard host != nil else {
             return
         }
-        if let session = item.expandedInterfaceSession {
+        if #available(macOS 27, *), let session = item.expandedInterfaceSession {
             session.cancel()
         } else {
             hide(animated: true)
@@ -169,6 +187,9 @@ final class MenuBarController: NSObject {
         leaveObservers = []
         host = nil
         model.setMenuOpen(false)
+        if #unavailable(macOS 27) {
+            item.button?.highlight(false)
+        }
         guard animated else {
             return remove()
         }
@@ -187,6 +208,7 @@ final class MenuBarController: NSObject {
     }
 }
 
+@available(macOS 27, *)
 extension MenuBarController: @MainActor NSStatusItemExpandedInterfaceDelegate {
     func statusItem(_ statusItem: NSStatusItem, didBegin session: NSStatusItemExpandedInterfaceSession) {
         host == nil ? open() : session.cancel()

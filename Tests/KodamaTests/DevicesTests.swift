@@ -15,6 +15,28 @@ struct DevicesTests {
         #expect(model.devices.hiddenOutputs == [PreviewData.display])
     }
 
+    @Test func aSpeakerIsNewUntilItHasDroppedIn() {
+        let model = KodamaModel(previewOutputs: [speakers, klipsch], apps: [], settings: KodamaSettings(), defaultOutputID: speakers.id)
+        #expect(!model.isNew(speakers) && !model.isNew(klipsch), "There from the start")
+        model.devices.hide(klipsch)
+        model.setMenuOpen(true)
+        model.setMenuOpen(false)
+        model.devices.show(klipsch)
+        model.setMenuOpen(true)
+        #expect(model.isNew(klipsch) && !model.isNew(speakers))
+        model.see(klipsch)
+        #expect(!model.isNew(klipsch), "Not again when you come back from Apps")
+        model.setMenuOpen(false)
+    }
+
+    @Test func aSpeakerThatLeftIsNewWhenItIsBack() {
+        let model = KodamaModel(previewOutputs: [speakers, klipsch], apps: [], settings: KodamaSettings(), defaultOutputID: speakers.id)
+        model.devices.hide(klipsch)
+        model.forgetDeparted()
+        model.devices.show(klipsch)
+        #expect(model.isNew(klipsch) && !model.isNew(speakers))
+    }
+
     @Test func aMoveAwayFromAnOutputThatLeftIsADeparture() {
         let move = OutputMove(from: klipsch.id, to: speakers, connected: [speakers.id], connectedAt: nil)
         #expect(move.departed)

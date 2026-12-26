@@ -12,12 +12,11 @@ struct RouteMenu: View {
                 .tag(String?.none)
             Divider()
             ForEach(model.devices.listedOutputs) { output in
-                Label(output.name, systemImage: output.symbolName)
+                Label(model.store.settings.name(of: output), systemImage: output.symbolName)
                     .tag(Optional(output.uid))
             }
             if let unlisted {
-                let name = unlisted.name ?? "Speaker"
-                Label("\(name) (\(unlisted.isHidden ? "Hidden" : "Not Connected"))", systemImage: AudioDevice.symbolName(named: name))
+                Label("\(unlisted.name) (\(unlisted.isHidden ? "Hidden" : "Not Connected"))", systemImage: unlisted.symbol)
                     .tag(Optional(unlisted.uid))
                     .disabled(true)
             }

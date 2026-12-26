@@ -15,11 +15,17 @@ final class KodamaModel {
     let engines: Engines
     let alignment: Alignment
     let soundMenu: SoundMenuDriver
+    let music: MusicSpeakers
+    let nowPlaying: NowPlaying
+    let beats: BeatListener
 
     /// Whether the menu is showing. While it's open Kodama follows every speaker's level.
     @ObservationIgnored private var isMenuOpen = false
+    /// The speakers in the menu when it was last open or that dropped in since, by UID, for as
+    /// long as they stay connected.
+    @ObservationIgnored private var seen: Set<String>
 
-    private init(store: SettingsStore, devices: Devices, apps: [AudioApp], kodamaOutputStatus: KodamaOutput.Status) {
+    private init(store: SettingsStore, devices: Devices, apps: [AudioApp], kodamaOutputStatus: KodamaOutput.Status, music: MusicRemote, songs: SongRemote) {
         self.store = store
         self.devices = devices
         problems = Problems()
@@ -28,27 +34,31 @@ final class KodamaModel {
         engines = Engines(devices: devices, rooms: rooms, mixer: mixer, problems: problems)
         alignment = Alignment(store: store, rooms: rooms, mixer: mixer, engines: engines, problems: problems)
         soundMenu = SoundMenuDriver(store: store, rooms: rooms, problems: problems, status: kodamaOutputStatus)
+        self.music = MusicSpeakers(store: store, remote: music)
+        nowPlaying = NowPlaying(mixer: mixer, music: self.music, remote: songs)
+        beats = BeatListener(devices: devices, rooms: rooms, mixer: mixer, music: self.music, nowPlaying: nowPlaying, engines: engines)
+        seen = Set(devices.listedOutputs.map(\.uid))
     }
 
     /// Kodama on this Mac's audio, with the settings saved last time.
     convenience init() {
         let store = SettingsStore(defaults: .standard)
-        self.init(store: store, devices: Devices(store: store), apps: [], kodamaOutputStatus: KodamaOutput.status)
+        self.init(store: store, devices: Devices(store: store), apps: [], kodamaOutputStatus: KodamaOutput.status, music: .live, songs: .live)
         startUp(soundRestarted: CommandLine.arguments.contains(KodamaOutput.soundRestartedArgument))
     }
 
     /// Fixed sample data for designing the menu without touching any audio.
     /// Kodama's own output is there while its status says the driver is installed.
-    convenience init(previewOutputs: [AudioDevice], apps: [AudioApp], settings: KodamaSettings, defaultOutputID: AudioObjectID?, kodamaOutputStatus: KodamaOutput.Status = .unavailable) {
-        self.init(previewOutputs: previewOutputs, apps: apps, store: SettingsStore(preview: settings), defaultOutputID: defaultOutputID, kodamaOutputStatus: kodamaOutputStatus)
+    convenience init(previewOutputs: [AudioDevice], apps: [AudioApp], settings: KodamaSettings, defaultOutputID: AudioObjectID?, kodamaOutputStatus: KodamaOutput.Status = .unavailable, music: MusicRemote = .closed, songs: SongRemote = .silent) {
+        self.init(previewOutputs: previewOutputs, apps: apps, store: SettingsStore(preview: settings), defaultOutputID: defaultOutputID, kodamaOutputStatus: kodamaOutputStatus, music: music, songs: songs)
     }
 
     /// Sample data sharing `store` with another model, as Kodama relaunched with other outputs
     /// connected.
-    convenience init(previewOutputs: [AudioDevice], apps: [AudioApp], store: SettingsStore, defaultOutputID: AudioObjectID?, kodamaOutputStatus: KodamaOutput.Status = .unavailable) {
+    convenience init(previewOutputs: [AudioDevice], apps: [AudioApp], store: SettingsStore, defaultOutputID: AudioObjectID?, kodamaOutputStatus: KodamaOutput.Status = .unavailable, music: MusicRemote = .closed, songs: SongRemote = .silent) {
         let kodamaOutput = [.installed, .outdated].contains(kodamaOutputStatus) ? PreviewData.kodamaOutput : nil
         let devices = Devices(preview: previewOutputs, kodamaOutput: kodamaOutput, defaultOutputID: defaultOutputID, store: store)
-        self.init(store: store, devices: devices, apps: apps, kodamaOutputStatus: kodamaOutputStatus)
+        self.init(store: store, devices: devices, apps: apps, kodamaOutputStatus: kodamaOutputStatus, music: music, songs: songs)
     }
 
     private func startUp(soundRestarted: Bool) {
@@ -85,12 +95,40 @@ final class KodamaModel {
             return
         }
         isMenuOpen = open
-        devices.setWatchesEveryLevel(open)
         if open {
             mixer.refreshPlayback()
+        }
+        devices.setWatchesEveryLevel(open)
+        music.setWatches(open)
+        let dances = open && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        nowPlaying.setWatches(dances)
+        beats.setListens(dances)
+        if open {
             refreshHardwareLevels()
             engines.checkForDropouts()
+        } else {
+            seen = Set(devices.listedOutputs.map(\.uid))
         }
+    }
+
+    /// Whether a speaker connected since you last saw it in the menu.
+    func isNew(_ output: AudioDevice) -> Bool {
+        !seen.contains(output.uid)
+    }
+
+    func see(_ output: AudioDevice) {
+        seen.insert(output.uid)
+    }
+
+    /// One that leaves is new again when it's back.
+    func forgetDeparted() {
+        seen.formIntersection(devices.listedOutputs.map(\.uid))
+    }
+
+    /// Plays through one speaker alone, Apple Music included.
+    func playOnly(_ output: AudioDevice) {
+        rooms.playOnly(output)
+        music.playOnlyOnMac()
     }
 
     private func handle(_ change: AudioChange) {
@@ -117,6 +155,7 @@ final class KodamaModel {
         // the speakers back one by one.
         if !soundMenu.isInstalling {
             if arrivals != nil {
+                forgetDeparted()
                 rooms.followSetup()
             }
             if let move {

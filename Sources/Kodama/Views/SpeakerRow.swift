@@ -15,8 +15,9 @@ struct SpeakerRow: View {
     var body: some View {
         let note = SpeakerNote(model: model, output: output)
         HStack(spacing: 8) {
+            SpeakerSymbol(symbol: output.symbolName, isActive: false)
             VStack(alignment: .leading, spacing: 1) {
-                Text(output.name)
+                Text(model.store.settings.name(of: output))
                     .fontWeight(.medium)
                     .truncationMode(.middle)
                     .opacity(model.rooms.isTicked(output) && !model.rooms.isWaiting(output) ? 1 : 0.7)
@@ -96,7 +97,7 @@ private struct SpeakerActions: ViewModifier {
     @ViewBuilder private var actions: some View {
         Button("Play Only Here", systemImage: "speaker.wave.2") {
             withAnimation(Design.animation(reducingMotion: reduceMotion)) {
-                model.rooms.playOnly(output)
+                model.playOnly(output)
             }
         }
         Divider()

@@ -57,7 +57,7 @@ struct AlignButton: View {
 
     private var status: String {
         if let progress = model.alignment.calibration {
-            return progress.output.isEmpty ? "Getting ready…" : "Listening to \(progress.output)…"
+            return progress.output.map { "Listening to \(model.store.settings.name(of: $0))…" } ?? "Getting ready…"
         }
         switch model.alignment.status {
         case .syncing:

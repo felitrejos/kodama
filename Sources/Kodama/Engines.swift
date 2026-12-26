@@ -79,6 +79,11 @@ final class Engines {
         syncSlot?.engine
     }
 
+    /// The engine that plays everything the Mac does, if one has to.
+    var programEngine: UnisonEngine? {
+        slots[.kodama].flatMap { $0.setup.capturesEverything ? $0.engine : nil }
+    }
+
     private var syncSlot: Slot? {
         slots[.kodama].flatMap { $0.setup.isSync ? $0 : nil }
     }

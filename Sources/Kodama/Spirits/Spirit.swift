@@ -33,6 +33,7 @@ struct Spirit: View, Animatable {
     let shape: SpiritShape
     /// Points for each unit the spirits were modelled in.
     let unit: CGFloat
+    var look = Look()
     var pose = SpiritPose()
     /// How far it's off the ground, in the same units. Its shadow stays behind and fades.
     var height = 0.0
@@ -45,12 +46,14 @@ struct Spirit: View, Animatable {
     var body: some View {
         let side = shape.side * unit
         ZStack {
-            Art.spirit(shape, .cool, size: side)
-                .resizable()
+            SpiritBody(shape: shape, look: look, unit: unit)
             if pose.warmth > 0 {
-                Art.spirit(shape, .warm, size: side)
+                Art.image(.warmSpirit(shape, size: side))
                     .resizable()
                     .opacity(pose.warmth)
+            }
+            if let hat = look.hat {
+                worn(hat)
             }
         }
         .frame(width: side, height: side)
@@ -66,6 +69,25 @@ struct Spirit: View, Animatable {
         .accessibilityHidden(true)
     }
 
+    /// Its picture has room above the head. One that's worn on one side goes round with it.
+    private func worn(_ hat: Look.Hat) -> some View {
+        let size = shape.side * unit * Art.hatScale
+        let angle = hat.angle ?? 0
+        let turned = hat.angle == nil ? 0 : pose.turn
+        return Art.image(.hat(hat, on: shape, size: size))
+            .resizable()
+            .frame(width: size, height: size)
+            .offset(x: shape.headRadius * (sin(angle + turned) - sin(angle)) * unit)
+            .opacity(cos(angle + turned) > 0 ? 1 : 0)
+    }
+
+    /// What it's drawn from.
+    static func pictures(_ shape: SpiritShape, unit: CGFloat, look: Look) -> [Art.Picture] {
+        let side = shape.side * unit
+        return [.wood(look.wood, of: shape, size: side), .rope(look.rope, around: shape, size: side)]
+            + (look.hat.map { [.hat($0, on: shape, size: side * Art.hatScale)] } ?? [])
+    }
+
     @ViewBuilder private func eye(left: Bool) -> some View {
         let rest = asin(shape.eyeSpread / shape.headRadius)
         let angle = (left ? -rest : rest) + pose.turn
@@ -73,7 +95,7 @@ struct Spirit: View, Animatable {
             let radius = shape.eyeRadius * unit
             let openness = max(pose.wakefulness * pose.lids, 0)
             ZStack {
-                Art.eye
+                Art.image(.eye)
                     .resizable()
                     .frame(width: 2 * radius, height: 2.3 * radius * openness)
                     .opacity(openness > 0.2 ? 1 : 0)
@@ -88,7 +110,31 @@ struct Spirit: View, Animatable {
                 y: (shape.eyeLine - 0.5) * shape.side * unit + shape.headRadius * sin(pose.tip) * unit)
         }
     }
+}
 
+/// The wood a spirit is carved from and the rope around it.
+struct SpiritBody: View {
+    enum Part {
+        case wood, rope
+    }
+
+    let shape: SpiritShape
+    let look: Look
+    var parts: Set<Part> = [.wood, .rope]
+    let unit: CGFloat
+
+    var body: some View {
+        let side = shape.side * unit
+        ZStack {
+            Art.image(.wood(look.wood, of: shape, size: side))
+                .resizable()
+            if parts.contains(.rope) {
+                Art.image(.rope(look.rope, around: shape, size: side))
+                    .resizable()
+            }
+        }
+        .frame(width: side, height: side)
+    }
 }
 
 /// What a spirit leaves on the ground, fainter the higher it is.

@@ -15,7 +15,7 @@
 
 <p align="center">
   <a href="https://github.com/felitrejos/kodama/actions/workflows/ci.yml"><img src="https://github.com/felitrejos/kodama/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <img src="https://img.shields.io/badge/macOS-27%2B-black" alt="macOS 27+">
+  <img src="https://img.shields.io/badge/macOS-26%2B-black" alt="macOS 26+">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
 </p>
 
@@ -37,6 +37,12 @@ spirit in a clearing: awake if it's playing, asleep if it isn't.
 - **Every setup comes back on its own.** Kodama remembers who plays, and how
   loud, for the speakers you have connected. Sit down at your desk, and your
   desk speakers are playing.
+- **Make each one yours.** Name a speaker and dress its spirit in Settings: five
+  woods, five ropes, and an acorn cap or a little snow to wear.
+- **They're alive.** Spirits dance to what Apple Music or Spotify plays, with
+  notes in the colors of the album, and drop in from the top of the forest when
+  their speaker connects. The forest has morning light, fireflies at night, and
+  snow in December.
 - **They line up on their own.** Kodama listens to your music with your Mac's
   microphone and lines the speakers up. Click Align to do it right away, with a
   short chirp from each one. The button says In sync once they are.
@@ -45,6 +51,10 @@ spirit in a clearing: awake if it's playing, asleep if it isn't.
   wait at the end of the list.
 - **A volume for your monitor**, even on HDMI or DisplayPort, where macOS has
   none.
+- **Apple Music on your AirPlay speakers.** Turn it on in Settings, and your
+  HomePods and TVs stand in the clearing while Music is open. Wake one and Music
+  plays there too, kept in step by macOS itself. When several speakers play
+  through your Mac, its side can come a little later than the HomePod.
 - **Works with the Sound menu.** Pick a speaker there and Kodama plays it alone.
   Add Kodama to the list, and picking it brings back the speakers you last
   played together.
@@ -65,7 +75,7 @@ spirit in a clearing: awake if it's playing, asleep if it isn't.
    **System Settings → Privacy & Security** and click **Open Anyway**.
 3. Allow Kodama to record system audio when macOS asks.
 
-Kodama needs macOS 27 or later.
+Kodama needs macOS 26 or later.
 
 ## Questions
 
@@ -73,7 +83,8 @@ Kodama needs macOS 27 or later.
 speakers up while your music plays. Aligning is quicker.
 
 **Why does Kodama record system audio?** To play what your apps play on each
-speaker at the right volume and moment. Nothing is saved or sent anywhere.
+speaker at the right volume and moment, and to find the beat for the spirits to dance
+to. Nothing is saved or sent anywhere.
 
 **Why the microphone?** To hear your speakers when you align them, soon after they
 start playing together or one cuts out, and now and then after that. While
@@ -93,6 +104,16 @@ Align. While one is muted, it doesn't listen either.
 **Why do my key clicks or a game sound late?** Speakers playing together wait for the
 slowest one. Send that app to your Mac's own speakers under Apps, and it plays there
 right away.
+
+**Why do AirPlay speakers only play Apple Music?** Music sends to them itself and lets
+Kodama choose which. macOS gives other apps no way to do that, so they use their own
+AirPlay button. Kodama asks for permission to control Music the first time it looks
+for them. While Music plays over AirPlay, its volume under Apps doesn't apply; use the
+volume beside each speaker.
+
+**Why does Kodama want to control Music or Spotify?** To see which song plays and the
+colors of its cover, for the spirits to dance to. It asks only while the panel is open.
+Spotify's covers come from Spotify's own servers.
 
 **Does it add delay?** Speakers playing together wait for the slowest one,
 usually a Bluetooth speaker at about a quarter of a second. That's fine for

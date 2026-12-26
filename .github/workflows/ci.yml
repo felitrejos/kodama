@@ -30,7 +30,3 @@ jobs:
         run: |
           xcodegen generate
           xcodebuild -project Kodama.xcodeproj -scheme Kodama -derivedDataPath build/xcode -destination platform=macOS test
-      # A release builds it again to sign it.
-      - name: Build the app bundle
-        if: github.event_name == 'pull_request'
-        run: scripts/build-app.sh

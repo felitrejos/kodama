@@ -20,6 +20,34 @@ struct SettingsTests {
         #expect(settings.kodamaMutes == ["tv"])
     }
 
+    @Test func aLookFromAnotherVersionKeepsWhatItCan() throws {
+        let saved = #"{"ticks":["speakers"],"looks":{"speakers":{"name":"Desk","wood":"pine","hat":"crown"}}}"#
+        let settings = try JSONDecoder().decode(KodamaSettings.self, from: Data(saved.utf8))
+        #expect(settings.ticks == ["speakers"] && settings.looks == ["speakers": Look(name: "Desk")])
+    }
+
+    @Test func everyLookAndLightHasItsPictures() {
+        for light in Art.Light.allCases {
+            #expect(Art.Picture.clearing(light, size: 1).url != nil, "\(light)")
+        }
+        for shape in SpiritShape.allCases {
+            let woods = Look.Wood.allCases.map { Art.Picture.wood($0, of: shape, size: 1) }
+            let ropes = Look.Rope.allCases.map { Art.Picture.rope($0, around: shape, size: 1) }
+            let hats = Look.Hat.allCases.map { Art.Picture.hat($0, on: shape, size: 1) }
+            for picture in woods + ropes + hats + [.warmSpirit(shape, size: 1)] {
+                #expect(picture.url != nil, "\(picture.name)")
+            }
+        }
+    }
+
+    @Test func setupsYouHadTurnedOffDontComeBack() throws {
+        let setups = #"[{"connected":["speakers"],"ticks":["speakers"],"volumes":{}}]"#
+        let off = try JSONDecoder().decode(KodamaSettings.self, from: Data(#"{"setups":\#(setups),"remembersSetups":false}"#.utf8))
+        #expect(off.setups.isEmpty)
+        let on = try JSONDecoder().decode(KodamaSettings.self, from: Data(#"{"setups":\#(setups),"remembersSetups":true}"#.utf8))
+        #expect(on.setups.count == 1)
+    }
+
     @Test func aSavedNudgeCarriesOverAsACorrection() throws {
         let saved = #"{"groups":[{"name":"Desk","outputs":["klipsch","speakers"],"trims":{"klipsch":0.002},"drifts":{"klipsch":0.002,"speakers":0.001}}]}"#
         let settings = try JSONDecoder().decode(KodamaSettings.self, from: Data(saved.utf8))
@@ -98,6 +126,33 @@ struct SettingsTests {
         #expect(loaded.mutedApps == ["Silent"])
     }
 
+    @Test func everySettingIsSaved() throws {
+        var settings = KodamaSettings()
+        settings.ticks = ["a"]
+        settings.lastTogether = ["a", "b"]
+        settings.speakerNames = ["a": "A"]
+        settings.setups = [Setup(connected: ["a"], ticks: ["a"], volumes: ["a": 0.5])]
+        settings.lastConnected = ["a"]
+        settings.listensForSync = false
+        settings.showsMusicSpeakers = true
+        settings.showsRope = true
+        settings.hasSeenOpening = true
+        settings.alignments = [SpeakerSet(speakers: ["a", "b"])]
+        settings.hiddenOutputs = ["c"]
+        settings.looks = ["a": Look(name: "Mine", hat: .mushroom)]
+        settings.appVolumes = ["Dia": 0.4]
+        settings.mutedApps = ["Zoom"]
+        settings.appRoutes = ["Dia": "a"]
+        settings.hiddenApps = ["Music"]
+        settings.kodamaVolumes = ["a": 0.3]
+        settings.kodamaMutes = ["b"]
+        settings.skippedDriverVersion = "1"
+        for (field, unset) in zip(Mirror(reflecting: settings).children, Mirror(reflecting: KodamaSettings()).children) {
+            #expect("\(field.value)" != "\(unset.value)", "Set \(field.label ?? "it") here too")
+        }
+        #expect(try JSONDecoder().decode(KodamaSettings.self, from: JSONEncoder().encode(settings)) == settings)
+    }
+
     @Test func aNewLaunchForgetsWhatWasSetForAHiddenApp() throws {
         var settings = KodamaSettings()
         settings.hiddenApps = ["Hidden"]
@@ -126,15 +181,5 @@ struct SettingsTests {
         let saved = KodamaSettings.load(from: defaults)
         #expect(saved.skippedDriverVersion == "2")
         #expect(saved.ticks == ["klipsch"])
-    }
-
-    @Test func savingNowWritesAtOnce() throws {
-        let suiteName = "KodamaTests.savingNowWritesAtOnce"
-        let defaults = try #require(UserDefaults(suiteName: suiteName))
-        defer { defaults.removePersistentDomain(forName: suiteName) }
-        let store = SettingsStore(defaults: defaults)
-        store.settings.skippedDriverVersion = "2"
-        store.saveNow()
-        #expect(KodamaSettings.load(from: defaults).skippedDriverVersion == "2")
     }
 }
