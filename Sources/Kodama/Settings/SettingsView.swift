@@ -515,7 +515,7 @@ private struct AboutPane: View {
             .accessibilityElement(children: .combine)
             SettingRow(title: "What's new") {
                 Button("Show \u{2197}") {
-                    openURL(URL(string: "https://github.com/felitrejos/kodama/releases")!)
+                    openURL(URL(string: "https://github.com/felitrejos/kodama/blob/main/CHANGELOG.md")!)
                 }
                 .accessibilityLabel("Show what's new")
             }

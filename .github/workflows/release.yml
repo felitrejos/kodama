@@ -72,18 +72,20 @@ jobs:
         run: |
           rm -f "$RUNNER_TEMP/signing.p12"
           [ ! -e "$RUNNER_TEMP/signing.keychain-db" ] || security delete-keychain "$RUNNER_TEMP/signing.keychain-db"
+      # People download Kodama.dmg from the app release, which always has the newest version.
+      # Installed copies read the feed and get their updates from the updates release.
       - name: Publish the release
         run: |
           version=${TAG#v}
-          cat "build/release/Kodama-$version.md" .github/release-notes.md > "$RUNNER_TEMP/notes.md"
-          gh release view "$TAG" > /dev/null 2>&1 ||
-            gh release create "$TAG" --verify-tag --title "Kodama $version" --notes-file "$RUNNER_TEMP/notes.md"
-          gh release upload "$TAG" "build/release/Kodama-$version.dmg" build/release/appcast.xml --clobber
-      # Installed copies read the feed from this one release, whatever the newest version is.
-      - name: Offer the update to installed copies
-        run: |
+          gh release view updates > /dev/null 2>&1 ||
+            gh release create updates --prerelease --latest=false --title Downloads --notes "Files Kodama downloads by itself to update. To install Kodama, get Kodama.dmg from the latest release."
+          gh release upload updates "build/release/Kodama-$version.dmg" --clobber
           newest=$(git ls-remote --tags --refs --sort=-v:refname origin 'v*' | head -n 1)
           [ "${newest##*/}" = "$TAG" ] || exit 0
-          gh release view updates > /dev/null 2>&1 ||
-            gh release create updates --prerelease --latest=false --title "Update feed" --notes "The feed Kodama checks for updates."
           gh release upload updates build/release/appcast.xml --clobber
+          cp "build/release/Kodama-$version.dmg" "$RUNNER_TEMP/Kodama.dmg"
+          cat "build/release/Kodama-$version.md" .github/release-notes.md > "$RUNNER_TEMP/notes.md"
+          gh release view app > /dev/null 2>&1 || gh release create app --latest=false --title Kodama --notes ""
+          gh api --silent --method PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/app" --field sha="$GITHUB_SHA" --field force=true
+          gh release upload app "$RUNNER_TEMP/Kodama.dmg" --clobber
+          gh release edit app --latest --title "Kodama $version" --notes-file "$RUNNER_TEMP/notes.md"

@@ -6,7 +6,7 @@ struct SoftwareUpdate: View {
     let status: UpdateStatus
 
     var body: some View {
-        UpdateView(app: "Kodama", status: status, notesURL: { URL(string: "https://github.com/felitrejos/kodama/releases/tag/v\($0)")! }, tint: .rope) {
+        UpdateView(app: "Kodama", status: status, notesURL: { URL(string: "https://github.com/felitrejos/kodama/blob/v\($0)/CHANGELOG.md")! }, tint: .rope) {
             ClearingBackdrop()
         }
         .scrollIndicators(.never)
