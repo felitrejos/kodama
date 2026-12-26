@@ -1,32 +1,45 @@
-name: CI
-
-on:
-  pull_request:
-  workflow_call:
-
-permissions:
-  contents: read
-
-concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
-
+name: macOS 26 trial
+on: { push: { branches: [macos-26-trial] } }
+permissions: { contents: read }
+concurrency: { group: trial, cancel-in-progress: true }
 jobs:
-  test:
-    # Warnings are errors, so CI builds with the same Xcode as local builds.
+  build:
     runs-on: xcode-27
-    timeout-minutes: 30
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    timeout-minutes: 25
+    env: { DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Show toolchain
-        run: xcodebuild -version
-      - name: Install XcodeGen
-        run: scripts/ci-xcodegen.sh "$RUNNER_TEMP"
-      - name: Test
-        run: |
-          xcodegen generate
-          xcodebuild -project Kodama.xcodeproj -scheme Kodama -derivedDataPath build/xcode -destination platform=macOS test
+        with: { persist-credentials: false }
+      - run: scripts/ci-xcodegen.sh "$RUNNER_TEMP"
+      - run: |
+          scripts/build-app.sh
+          xcodebuild -quiet -project Kodama.xcodeproj -scheme Kodama -derivedDataPath build/tests -destination platform=macOS build-for-testing
+          tar czf app.tgz -C build Kodama.app
+          tar czf tests.tgz -C build/tests/Build Products
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: built, path: "*.tgz", retention-days: 1 }
+  open:
+    needs: build
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: built }
+      - run: tar xzf app.tgz && zsh trial/run.sh
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: pictures, path: out, retention-days: 1 }
+  test:
+    needs: build
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: built }
+      - run: |
+          tar xzf tests.tgz
+          xcodebuild test-without-building -xctestrun Products/*.xctestrun -destination platform=macOS
