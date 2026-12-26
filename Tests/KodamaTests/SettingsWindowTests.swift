@@ -4,6 +4,14 @@ import Testing
 
 @MainActor
 struct SettingsWindowTests {
+    /// A speaker's page waits for its pictures, which take seconds to read on a Mac without a
+    /// hardware decoder, such as CI's.
+    init() async {
+        for speaker in PreviewData.model().knownSpeakers {
+            await Art.prepare(DressingRoom.pictures(speaker.shape, look: Look()))
+        }
+    }
+
     @Test func customizesTheSpiritYouPickAndSwipesBackToWhereYouWere() async throws {
         let model = PreviewData.model()
         for index in 1...10 {
